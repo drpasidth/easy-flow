@@ -1,0 +1,116 @@
+.sidebar-menu {
+  width: 260px;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+  border-right: 1px solid #1e293b;
+}
+
+.sidebar-brand {
+  padding: 1.25rem 1rem;
+  border-bottom: 1px solid #1e293b;
+}
+
+.brand-text {
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+
+.sidebar-group {
+  margin: 0;
+}
+
+.sidebar-group-label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #94a3b8;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.sidebar-group-label:hover,
+.sidebar-group-label:focus,
+.sidebar-group-label.active,
+.sidebar-group-label.open {
+  background: rgba(124, 58, 237, 0.1);
+  color: #fff;
+  border-left-color: #7c3aed;
+  outline: none;
+}
+
+.sidebar-icon {
+  flex-shrink: 0;
+}
+
+.sidebar-items {
+  display: none;
+  padding-left: 0.75rem;
+  padding-bottom: 0.375rem;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.sidebar-group-label.open + .sidebar-items,
+.sidebar-group-label.active + .sidebar-items {
+  display: block;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5625rem 1rem 0.5625rem 1.75rem;
+  font-size: 0.8125rem;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+  border-left: 3px solid transparent;
+}
+
+.sidebar-item:hover,
+.sidebar-item:focus,
+.sidebar-item.active {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  border-left-color: #7c3aed;
+  outline: none;
+}
+
+.sidebar-item-icon {
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+.sidebar-item.active .sidebar-item-icon {
+  color: #a78bfa;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 1rem;
+  border-top: 1px solid #1e293b;
+}
+
+.sidebar-footer .sidebar-item {
+  color: #64748b;
+  border-left: none;
+  padding-left: 1rem;
+}
+
+.sidebar-footer .sidebar-item:hover,
+.sidebar-footer .sidebar-item:focus {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}

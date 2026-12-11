@@ -1,0 +1,573 @@
+.app-layout {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.app-layout.print-mode {
+  background: #fff !important;
+  overflow: hidden !important;
+}
+
+.app-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.print-mode .app-main {
+  background: #fff !important;
+  overflow: hidden !important;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.app-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.app-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.page {
+  padding: 1.5rem;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.page-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.page-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 1.25rem;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #111827;
+  margin: 0;
+}
+
+.row-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.meta-line {
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.table-section {
+  margin-top: 1rem;
+}
+
+.table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.totals {
+  margin-top: 1rem;
+}
+
+.totals-table {
+  border: none;
+  width: auto;
+  float: right;
+  max-width: 320px;
+}
+
+.totals-table td {
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.5rem 0;
+}
+
+.totals-table tr:last-child td {
+  border-bottom: none;
+}
+
+.totals-border {
+  border-top: 2px solid var(--doc-accent, #7c3aed) !important;
+}
+
+.fw-bold {
+  font-weight: 600;
+}
+
+/* Document sheet: sized like an A4 page on screen so the preview matches the printout */
+.print-doc {
+  width: 210mm;
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 12mm 15mm;
+  background: #fff !important;
+  color: #1e293b;
+  font-family: 'Leelawadee UI', 'Tahoma', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  box-shadow: none;
+  border: none;
+  box-sizing: border-box;
+  page-break-after: auto;
+}
+
+.print-toolbar {
+  margin-bottom: 1rem;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.no-print {
+  display: block;
+}
+
+.document-copy {
+  margin-bottom: 0;
+}
+
+.doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 3px solid var(--doc-accent, #7c3aed);
+  padding-bottom: 1rem;
+}
+
+.doc-header-left {
+  flex: 1;
+}
+
+.doc-header-right {
+  flex: 0 0 44%;
+  max-width: 44%;
+}
+
+.doc-company {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.doc-address {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.doc-tax {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.section-divider {
+  border-top: 1px solid #cbd5e1;
+  margin: 0.75rem 0;
+}
+
+.doc-customer-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 0.5rem;
+}
+
+.doc-customer-name {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.doc-customer-addr {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.doc-customer-tax {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.doc-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--doc-accent, #7c3aed);
+  margin: 0;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.2;
+}
+
+.doc-title-en {
+  font-size: 0.875rem;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 0.125rem;
+}
+
+.doc-no-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--doc-accent, #7c3aed);
+  margin-top: 1rem;
+}
+
+.doc-no-value {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--doc-accent, #7c3aed);
+}
+
+.doc-meta-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  color: #334155;
+  margin-top: 0.375rem;
+}
+
+.doc-meta-label {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.doc-table {
+  margin-top: 1rem;
+}
+
+.doc-table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-table thead th {
+  background: var(--doc-accent, #7c3aed);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  white-space: nowrap;
+}
+
+.doc-table tbody td {
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+  font-size: 0.875rem;
+  color: #1e293b;
+}
+
+.doc-table tbody tr:last-child td {
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.doc-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2rem;
+  margin-top: 1rem;
+}
+
+.doc-bottom-left {
+  flex: 1;
+  font-size: 0.875rem;
+  color: #334155;
+}
+
+.amount-words {
+  font-weight: 600;
+  color: #111827;
+}
+
+.print-totals {
+  margin-top: 0;
+  width: 320px;
+  flex-shrink: 0;
+  background: #f8f5ff;
+  border-radius: 6px;
+  padding: 0.5rem 0.875rem;
+}
+
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.375rem 0;
+  font-size: 0.875rem;
+  color: #334155;
+}
+
+.total-row.total-bold {
+  font-weight: 700;
+  font-size: 1rem;
+  color: #111827;
+  border-top: 2px solid var(--doc-accent, #7c3aed);
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.print-footer {
+  margin-top: 3rem;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 1.5rem;
+  border-top: 1px solid #cbd5e1;
+}
+
+.signature-block {
+  text-align: center;
+  width: 45%;
+}
+
+.sig-party {
+  font-weight: 700;
+  color: #111827;
+  min-height: 2.5em;
+  margin-bottom: 0.5rem;
+}
+
+.sig-line {
+  margin-top: 2rem;
+  border-top: 1px solid #334155;
+  padding-top: 0.25rem;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.stat-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 1.25rem;
+}
+
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.stat-label {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.print-mode {
+  background: #fff !important;
+}
+
+.print-preview {
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  min-height: 100vh;
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100% !important;
+  background: #fff !important;
+}
+
+/* Hide scrollbar in print preview */
+.print-mode,
+.print-mode body,
+.print-mode html {
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.print-preview::-webkit-scrollbar {
+  display: none !important;
+}
+
+.print-preview {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+/* Original + copy sheets (invoice, receipt, delivery note) */
+.doc-sheet {
+  position: relative;
+  page-break-inside: avoid;
+  background: #fff !important;
+}
+
+.doc-sheet-copy {
+  margin-top: 2rem;
+  page-break-before: always;
+  background: #fff !important;
+}
+
+.copy-stamp-original,
+.copy-stamp {
+  display: none;
+}
+
+.doc-copy-stamp {
+  display: inline-block;
+  border: 2px solid #000;
+  color: #000;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-top: 0.5rem;
+}
+
+/* Align stamp to the right under the document title */
+.doc-header-right {
+  flex: 0 0 44%;
+  max-width: 44%;
+  text-align: right;
+}
+
+/* Show only the matching stamp on each sheet */
+.doc-sheet-original .doc-copy-stamp-copy {
+  display: none;
+}
+.doc-sheet-copy .doc-copy-stamp-original {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  /* The app shell is a fixed 100vh scroll container on screen. Printing it as-is only
+     outputs the visible part (so the copy sheet is lost) and shows the scrollbar as a
+     grey line on the right. Let the whole document flow onto pages instead. */
+  html,
+  body,
+  #root,
+  .app-layout,
+  .app-main,
+  .print-preview {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .app-layout {
+    display: block !important;
+  }
+  .app-main {
+    display: block !important;
+    flex: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+  .app-header {
+    display: none !important;
+  }
+  .doc-sheet-original {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  .doc-sheet-copy {
+    break-before: page !important;
+    page-break-before: always !important;
+    margin-top: 0 !important;
+    border-top: none !important;
+    padding-top: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .sidebar-menu {
+    display: none !important;
+  }
+  .print-doc {
+    width: 100%;
+    max-width: 100%;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #fff !important;
+  }
+  .doc-header,
+  .doc-table thead th,
+  .print-totals,
+  .total-row.total-bold {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .doc-table tr,
+  .signature-block,
+  .doc-bottom {
+    break-inside: avoid;
+  }
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+  .print-preview {
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+}

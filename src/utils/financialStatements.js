@@ -1,0 +1,170 @@
+// Calculations for the Financial Statements, built from posted journal entries.
+// Dates are YYYY-MM-DD strings. A range is { from, to }; null means "all dates".
+
+const num = (v) => Number(v || 0);
+const r2 = (n) => Math.round(n * 100) / 100;
+const TYPE_BY_DIGIT = { 1: 'asset', 2: 'liability', 3: 'equity', 4: 'revenue', 5: 'expense', 6: 'expense' };
+
+export function accountMapOf(accounts) {
+  return Object.fromEntries((accounts || []).map((a) => [String(a.code), a]));
+}
+
+export function typeOf(code, accountMap) {
+  const acc = accountMap[String(code)];
+  if (acc?.type) return acc.type;
+  return TYPE_BY_DIGIT[String(code)[0]] || 'asset';
+}
+
+function nameOf(code, accountMap, fallback) {
+  const acc = accountMap[String(code)];
+  return acc?.nameTh || acc?.nameEn || fallback || String(code);
+}
+
+// All journal lines whose entry date falls inside the range (from/to optional).
+function linesIn(journals, range) {
+  const from = range?.from || null;
+  const to = range?.to || null;
+  const out = [];
+  for (const je of journals) {
+    if (from && je.date < from) continue;
+    if (to && je.date > to) continue;
+    for (const l of je.lines || []) out.push({ ...l, code: String(l.code) });
+  }
+  return out;
+}
+
+// Net movement (debit - credit) per account, sorted by code.
+function netByAccount(journals, accountMap, range) {
+  const m = new Map();
+  for (const l of linesIn(journals, range)) {
+    const row = m.get(l.code) || { code: l.code, name: nameOf(l.code, accountMap, l.name), type: typeOf(l.code, accountMap), net: 0 };
+    row.net += num(l.debit) - num(l.credit);
+    m.set(l.code, row);
+  }
+  return [...m.values()].sort((a, b) => a.code.localeCompare(b.code));
+}
+
+// ---- Trial Balance ----
+export function trialBalance(journals, accountMap, range) {
+  const m = new Map();
+  for (const l of linesIn(journals, range)) {
+    const row = m.get(l.code) || { code: l.code, name: nameOf(l.code, accountMap, l.name), debit: 0, credit: 0 };
+    row.debit += num(l.debit);
+    row.credit += num(l.credit);
+    m.set(l.code, row);
+  }
+  const rows = [...m.values()].sort((a, b) => a.code.localeCompare(b.code)).map((r) => {
+    const net = r2(r.debit - r.credit);
+    return { ...r, debit: r2(r.debit), credit: r2(r.credit), balanceDr: net > 0 ? net : 0, balanceCr: net < 0 ? -net : 0 };
+  });
+  const sum = (key) => r2(rows.reduce((s, r) => s + r[key], 0));
+  const totals = { debit: sum('debit'), credit: sum('credit'), balanceDr: sum('balanceDr'), balanceCr: sum('balanceCr') };
+  return { rows, totals, balanced: Math.abs(totals.debit - totals.credit) < 0.005 };
+}
+
+// ---- Profit & Loss ----
+export function profitAndLoss(journals, accountMap, range) {
+  const accounts = netByAccount(journals, accountMap, range);
+  const revenue = [];
+  const expenses = [];
+  for (const r of accounts) {
+    if (r.type === 'revenue' && r2(-r.net) !== 0) revenue.push({ code: r.code, name: r.name, amount: r2(-r.net) });
+    if (r.type === 'expense' && r2(r.net) !== 0) expenses.push({ code: r.code, name: r.name, amount: r2(r.net) });
+  }
+  const totalRevenue = r2(revenue.reduce((s, r) => s + r.amount, 0));
+  const totalExpenses = r2(expenses.reduce((s, r) => s + r.amount, 0));
+  return { revenue, expenses, totalRevenue, totalExpenses, netProfit: r2(totalRevenue - totalExpenses) };
+}
+
+// ---- Balance Sheet (balances as of range.to, cumulative from the first entry) ----
+export function balanceSheet(journals, accountMap, range) {
+  const accounts = netByAccount(journals, accountMap, { from: null, to: range?.to || null });
+  const assets = [];
+  const liabilities = [];
+  const equity = [];
+  let currentEarnings = 0;
+  for (const r of accounts) {
+    if (r.type === 'asset' && r2(r.net) !== 0) assets.push({ code: r.code, name: r.name, amount: r2(r.net) });
+    if (r.type === 'liability' && r2(-r.net) !== 0) liabilities.push({ code: r.code, name: r.name, amount: r2(-r.net) });
+    if (r.type === 'equity' && r2(-r.net) !== 0) equity.push({ code: r.code, name: r.name, amount: r2(-r.net) });
+    if (r.type === 'revenue') currentEarnings += -r.net;
+    if (r.type === 'expense') currentEarnings -= r.net;
+  }
+  // Profit not yet closed to retained earnings.
+  equity.push({ code: '', name: 'กำไร(ขาดทุน)สุทธิ — Current year earnings', amount: r2(currentEarnings) });
+  const totalAssets = r2(assets.reduce((s, r) => s + r.amount, 0));
+  const totalLiabilities = r2(liabilities.reduce((s, r) => s + r.amount, 0));
+  const totalEquity = r2(equity.reduce((s, r) => s + r.amount, 0));
+  return {
+    assets, liabilities, equity,
+    totalAssets, totalLiabilities, totalEquity,
+    totalLiabilitiesAndEquity: r2(totalLiabilities + totalEquity),
+    balanced: Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 0.005,
+  };
+}
+
+// ---- Cash Flow (direct method) ----
+// A journal entry affects cash when it has at least one cash/bank line.
+// Each non-cash line explains the cash movement: cash in/out = -(debit - credit).
+// Sections: investing = accounts 12xx (fixed assets); financing = equity; everything else = operating.
+const CASH_NAME = /เงินสด|เงินฝาก|cash|bank/i;
+
+export function cashFlow(journals, accountMap, range) {
+  const from = range?.from || null;
+  const to = range?.to || null;
+  const isCash = (code, name) => typeOf(code, accountMap) === 'asset' && CASH_NAME.test(nameOf(code, accountMap, name));
+  const categoryOf = (code) => {
+    if (typeOf(code, accountMap) === 'equity') return 'financing';
+    if (String(code).startsWith('12')) return 'investing';
+    return 'operating';
+  };
+
+  let opening = 0;
+  let cashBalanceAtEnd = 0;
+  const sections = { operating: new Map(), investing: new Map(), financing: new Map() };
+
+  for (const je of journals) {
+    const lines = (je.lines || []).map((l) => ({ ...l, code: String(l.code) }));
+    const cashLines = lines.filter((l) => isCash(l.code, l.name));
+    if (cashLines.length === 0) continue;
+    const cashNet = r2(cashLines.reduce((s, l) => s + num(l.debit) - num(l.credit), 0));
+    if (from && je.date < from) { opening += cashNet; cashBalanceAtEnd += cashNet; continue; }
+    if (to && je.date > to) continue;
+    cashBalanceAtEnd += cashNet;
+    for (const l of lines) {
+      if (isCash(l.code, l.name)) continue;
+      const section = sections[categoryOf(l.code)];
+      const amount = -(num(l.debit) - num(l.credit));
+      const row = section.get(l.code) || { code: l.code, name: nameOf(l.code, accountMap, l.name), amount: 0 };
+      row.amount += amount;
+      section.set(l.code, row);
+    }
+  }
+
+  const build = (map) => [...map.values()]
+    .map((r) => ({ ...r, amount: r2(r.amount) }))
+    .filter((r) => r.amount !== 0)
+    .sort((a, b) => a.code.localeCompare(b.code));
+  const out = {
+    operating: build(sections.operating),
+    investing: build(sections.investing),
+    financing: build(sections.financing),
+  };
+  const subtotal = (rows) => r2(rows.reduce((s, r) => s + r.amount, 0));
+  const totals = {
+    operating: subtotal(out.operating),
+    investing: subtotal(out.investing),
+    financing: subtotal(out.financing),
+  };
+  const netChange = r2(totals.operating + totals.investing + totals.financing);
+  const closing = r2(opening + netChange);
+  return {
+    sections: out,
+    totals,
+    opening: r2(opening),
+    netChange,
+    closing,
+    cashBalanceAtEnd: r2(cashBalanceAtEnd),
+    reconciled: Math.abs(closing - r2(cashBalanceAtEnd)) < 0.005,
+  };
+}

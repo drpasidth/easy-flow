@@ -1,0 +1,143 @@
+﻿code,name,type,normal,parent,opening_balance,is_active
+1000,สินทรัพย์,asset,debit,,0,FALSE
+1100,สินทรัพย์หมุนเวียน,asset,debit,1000,0,FALSE
+1101,เงินสด,asset,debit,11,0,TRUE
+1102,เงินฝากธนาคารกสิกรไทย-ออมทรัพย์ 049-1-37192-7,asset,debit,11,0,TRUE
+1103,เงินฝากธนาคารกสิกรไทย-กระแสรายวัน 049-1-77390-1,asset,debit,11,0,TRUE
+1104,เงินฝากประจำ,asset,debit,11,0,TRUE
+1105,เงินเบิกเกินบัญชีธนาคาร,asset,credit,11,0,TRUE
+1106,เงินสดย่อย,asset,debit,11,0,TRUE
+1110,ลูกหนี้การค้า,asset,debit,11,0,TRUE
+1111,ค่าเผื่อหนี้สงสัยจะสูญ,asset,credit,11,0,TRUE
+1112,ตั๋วเงินรับ,asset,debit,11,0,TRUE
+1113,ลูกหนี้อื่น,asset,debit,11,0,TRUE
+1120,สินค้าคงเหลือ,asset,debit,11,0,TRUE
+1121,วัตถุดิบ,asset,debit,11,0,TRUE
+1122,งานระหว่างทำ,asset,debit,11,0,TRUE
+1123,สินค้าสำเร็จรูป,asset,debit,11,0,TRUE
+1124,วัสดุสิ้นเปลือง,asset,debit,11,0,TRUE
+1130,เงินทดรองจ่าย,asset,debit,11,0,TRUE
+1131,รายได้ค้างรับ,asset,debit,11,0,TRUE
+1132,ค่าใช้จ่ายจ่ายล่วงหน้า,asset,debit,11,0,TRUE
+1133,ภาษีมูลค่าเพิ่มซื้อ (VAT Input),asset,debit,11,0,TRUE
+1134,ภาษีหัก ณ ที่จ่ายถูกหัก,asset,debit,11,0,TRUE
+1200,ลูกหนี้การค้า,asset,debit,1100,0,FALSE
+1201,ที่ดิน,asset,debit,12,0,TRUE
+1202,อาคาร,asset,debit,12,0,TRUE
+1203,ค่าเสื่อมราคาสะสม-อาคาร,asset,credit,12,0,TRUE
+1204,เครื่องจักรและอุปกรณ์,asset,debit,12,0,TRUE
+1205,ค่าเสื่อมราคาสะสม-เครื่องจักร,asset,credit,12,0,TRUE
+1206,ยานพาหนะ,asset,debit,12,0,TRUE
+1207,ค่าเสื่อมราคาสะสม-ยานพาหนะ,asset,credit,12,0,TRUE
+1208,เฟอร์นิเจอร์และอุปกรณ์สำนักงาน,asset,debit,12,0,TRUE
+1209,ค่าเสื่อมราคาสะสม-เฟอร์นิเจอร์,asset,credit,12,0,TRUE
+1210,คอมพิวเตอร์และอุปกรณ์ IT,asset,debit,12,0,TRUE
+1211,ค่าเสื่อมราคาสะสม-คอมพิวเตอร์,asset,credit,12,0,TRUE
+1220,สินทรัพย์ไม่มีตัวตน,asset,debit,12,0,TRUE
+1221,ค่าตัดจำหน่ายสะสม-สินทรัพย์ไม่มีตัวตน,asset,credit,12,0,TRUE
+1230,เงินลงทุนระยะยาว,asset,debit,12,0,TRUE
+1240,เงินมัดจำและเงินประกัน,asset,debit,12,0,TRUE
+1300,สินค้าคงเหลือ,asset,debit,1100,0,FALSE
+1301,สินค้าคงเหลือ,asset,debit,1300,0,FALSE
+1400,สินทรัพย์หมุนเวียนอื่น,asset,debit,1100,0,FALSE
+1401,ภาษีมูลค่าเพิ่มซื้อรอเครดิต,asset,debit,1400,0,FALSE
+1402,ภาษีหัก ณ ที่จ่ายรอเครดิต,asset,debit,1400,0,FALSE
+1403,เงินมัดจำจ่าย,asset,debit,1400,0,TRUE
+1500,สินทรัพย์ไม่หมุนเวียน,asset,debit,1000,0,FALSE
+1501,ที่ดิน อาคาร และอุปกรณ์,asset,debit,1500,0,FALSE
+1502,ค่าเสื่อมราคาสะสม,asset,debit,1500,0,FALSE
+1700,เงินประกัน,asset,debit,11,0,TRUE
+1800,เงินทดลองจ่ายกรรมการ,asset,debit,11,0,TRUE
+1800.1,ดอกเบี้ยค้างรับ,asset,debit,11,0,TRUE
+2000,หนี้สิน,liability,credit,,0,FALSE
+2100,หนี้สินหมุนเวียน,liability,credit,2000,0,FALSE
+2101,เจ้าหนี้การค้า,liability,credit,21,0,TRUE
+2102,ตั๋วเงินจ่าย,liability,credit,21,0,TRUE
+2103,เจ้าหนี้อื่น,liability,credit,21,0,TRUE
+2104,เงินกู้ยืมระยะสั้น,liability,credit,21,0,TRUE
+2105,ส่วนของเงินกู้ระยะยาวที่ถึงกำหนดชำระภายใน 1 ปี,liability,credit,21,0,TRUE
+2110,ค่าใช้จ่ายค้างจ่าย,liability,credit,21,0,TRUE
+2111,เงินเดือนค้างจ่าย,liability,credit,21,0,TRUE
+2112,ดอกเบี้ยค้างจ่าย,liability,credit,21,0,TRUE
+2113,รายได้รับล่วงหน้า,liability,credit,21,0,TRUE
+2120,ภาษีมูลค่าเพิ่มขาย (VAT Output),liability,credit,21,0,TRUE
+2121,ภาษีหัก ณ ที่จ่ายนำส่ง,liability,credit,21,0,TRUE
+2122,ภาษีเงินได้นิติบุคคลค้างจ่าย,liability,credit,21,0,TRUE
+2123,ประกันสังคมค้างจ่าย,liability,credit,21,0,TRUE
+2135,เงินประกันสังคมค้างจ่าย,liability,credit,21,0,FALSE
+2200,ภาษีและค่าใช้จ่ายค้างจ่าย,liability,credit,2100,0,FALSE
+2201,เงินกู้ยืมระยะยาว,liability,credit,22,0,TRUE
+2202,หุ้นกู้,liability,credit,22,0,TRUE
+2203,ภาระผูกพันผลประโยชน์พนักงาน,liability,credit,22,0,TRUE
+2204,เงินประกันผลงาน,liability,credit,22,0,TRUE
+2205,เงินมัดจำจากลูกค้า,liability,credit,2200,0,TRUE
+3000,ส่วนของผู้ถือหุ้น,equity,credit,,0,FALSE
+3001,ทุนจดทะเบียน,equity,credit,3000,0,FALSE
+3002,กำไรสะสม,equity,credit,3000,0,FALSE
+3003,กำไร (ขาดทุน) สุทธิ,equity,credit,3000,0,FALSE
+3101,ทุนจดทะเบียน,equity,credit,31,0,TRUE
+3102,ทุนที่ออกและชำระแล้ว,equity,credit,31,0,TRUE
+3103,ส่วนเกินมูลค่าหุ้น,equity,credit,31,0,TRUE
+3110,กำไรสะสม,equity,credit,31,0,TRUE
+3111,กำไร(ขาดทุน)สะสม-ยกมา,equity,credit,31,0,TRUE
+3112,กำไร(ขาดทุน)สุทธิประจำปี,equity,credit,31,0,TRUE
+3120,สำรองตามกฎหมาย,equity,credit,31,0,TRUE
+3130,เงินถอน (สำหรับห้างฯ),equity,credit,31,0,TRUE
+4000,รายได้,revenue,credit,,0,FALSE
+4001,รายได้จากการขาย,revenue,credit,4000,0,FALSE
+4002,รายได้อื่น,revenue,credit,4000,0,FALSE
+4101,รายได้จากการขายสินค้า,revenue,credit,41,0,TRUE
+4102,รายได้จากการให้บริการ,revenue,credit,41,0,TRUE
+4103,รายได้จากสัญญา,revenue,credit,41,0,TRUE
+4110,ส่วนลดการค้าให้ลูกค้า (Dr),revenue,debit,41,0,TRUE
+4111,สินค้าที่ลูกค้าส่งคืน (Dr),revenue,debit,41,0,TRUE
+4201,ดอกเบี้ยรับ,revenue,credit,42,0,TRUE
+4202,เงินปันผลรับ,revenue,credit,42,0,TRUE
+4203,กำไรจากการจำหน่ายสินทรัพย์,revenue,credit,42,0,TRUE
+4204,รายได้อื่น,revenue,credit,42,0,TRUE
+5000,ต้นทุนขาย,cogs,debit,,0,FALSE
+5001,ต้นทุนขายสินค้า,cogs,debit,5000,0,FALSE
+5101,ต้นทุนสินค้าขาย,cogs,debit,51,0,TRUE
+5102,ต้นทุนวัตถุดิบ,cogs,debit,51,0,TRUE
+5103,ค่าแรงทางตรง,cogs,debit,51,0,TRUE
+5104,ค่าโสหุ้ยการผลิต,cogs,debit,51,0,TRUE
+5105,ต้นทุนการให้บริการ,cogs,debit,51,0,TRUE
+6000,ค่าใช้จ่าย,expense,debit,,0,FALSE
+6001,เงินเดือนและค่าแรง,expense,debit,6000,0,FALSE
+6002,ค่าเช่า,expense,debit,6000,0,FALSE
+6003,ค่าสาธารณูปโภค,expense,debit,6000,0,FALSE
+6004,ค่าเสื่อมราคา,expense,debit,6000,0,FALSE
+6005,ค่าใช้จ่ายในการขาย,expense,debit,6000,0,FALSE
+6006,ค่าใช้จ่ายในการบริหาร,expense,debit,6000,0,FALSE
+6007,ค่าใช้จ่ายอื่น,expense,debit,6000,0,FALSE
+6008,ค่าไฟฟ้า,expense,debit,6000,0,FALSE
+6100,ค่าโสหุ้ย,expense,debit,6000,0,FALSE
+6101,เงินเดือนพนักงานขาย,expense,debit,61,0,TRUE
+6102,ค่านายหน้า,expense,debit,61,0,TRUE
+6103,ค่าโฆษณาและส่งเสริมการขาย,expense,debit,61,0,TRUE
+6104,ค่าขนส่งสินค้าออก,expense,debit,61,0,TRUE
+6105,ค่าบรรจุภัณฑ์,expense,debit,61,0,TRUE
+6200,ค่าใช้จ่ายบุคคลากร,expense,debit,6000,0,FALSE
+6201,เงินเดือนผู้บริหารและพนักงานสำนักงาน,expense,debit,62,0,TRUE
+6202,โบนัสและค่าตอบแทนพิเศษ,expense,debit,62,0,TRUE
+6203,ประกันสังคม (ส่วนนายจ้าง),expense,debit,62,0,TRUE
+6204,กองทุนสำรองเลี้ยงชีพ (ส่วนนายจ้าง),expense,debit,62,0,TRUE
+6205,ค่าเช่า,expense,debit,62,0,TRUE
+6206,ค่าสาธารณูปโภค (ไฟฟ้า น้ำ โทรศัพท์),expense,debit,62,0,TRUE
+6207,ค่าซ่อมแซมและบำรุงรักษา,expense,debit,62,0,TRUE
+6208,ค่าเสื่อมราคา,expense,debit,62,0,TRUE
+6209,ค่าตัดจำหน่าย,expense,debit,62,0,TRUE
+6210,ค่าเบี้ยประกันภัย,expense,debit,62,0,TRUE
+6211,ค่าวัสดุสำนักงาน,expense,debit,62,0,TRUE
+6212,ค่าเดินทางและพาหนะ,expense,debit,62,0,TRUE
+6213,ค่าอาหารและบันเทิง,expense,debit,62,0,TRUE
+6214,ค่าธรรมเนียมวิชาชีพ (บัญชี/กฎหมาย),expense,debit,62,0,TRUE
+6215,ค่าที่ปรึกษา,expense,debit,62,0,TRUE
+6216,หนี้สูญและหนี้สงสัยจะสูญ,expense,debit,62,0,TRUE
+6217,ค่าใช้จ่ายอื่น,expense,debit,62,0,TRUE
+6218,ค่าใช้จ่าย Cloud Servers/AI,expense,debit,62,0,TRUE
+6301,ดอกเบี้ยจ่าย,expense,debit,63,0,TRUE
+6302,ค่าธรรมเนียมธนาคาร,expense,debit,63,0,TRUE
+6303,ขาดทุนจากอัตราแลกเปลี่ยน,expense,debit,63,0,TRUE
+6304,ขาดทุนจากการจำหน่ายสินทรัพย์,expense,debit,63,0,TRUE
+6401,ภาษีเงินได้นิติบุคคล,expense,debit,64,0,TRUE
