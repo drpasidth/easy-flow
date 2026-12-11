@@ -44,6 +44,8 @@ const TH = {
   'Sales History': 'ประวัติการขาย',
   'Financial Statements': 'งบการเงิน',
   'Trial Balance': 'งบทดลอง',
+  'User Manual': 'คู่มือการใช้งาน',
+  'Print PDF': 'พิมพ์ PDF',
   'Cash Flow': 'งบกระแสเงินสด',
   'Profit & Loss': 'กำไรขาดทุน',
   'Balance Sheet': 'งบดุล',

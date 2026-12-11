@@ -38,6 +38,7 @@ import { STANDARD_COA, buildSalesJournalLines, buildReceiptJournalLines, withPar
 import JournalForm from './components/JournalForm';
 import Dashboard from './components/Dashboard';
 import ActivityLog from './components/ActivityLog';
+import UserManual from './components/UserManual';
 import { CreditDebitNotesList, CreditDebitNoteForm, CreditDebitNotePrint, CDN_TYPES } from './components/CreditDebitNotes';
 
 const formatCurrency = (n) => Number(n || 0).toLocaleString('en-US', {
@@ -1608,6 +1609,8 @@ function App() {
           return <div className="page"><div className="card">เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่เข้าหน้านี้ได้</div></div>;
         }
         return <ActivityLog />;
+      case 'user_manual':
+        return <UserManual />;
       case 'trial_balance':
       case 'cash_flow':
       case 'profit_loss':
@@ -1653,7 +1656,7 @@ function App() {
         />
           <main className="app-main">
             <div className="app-header">
-              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
+              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
             </div>
             {routeModule(view) && !can(routeModule(view), 'view')
               ? <div className="page"><div className="card">{t('You do not have access to this page')}</div></div>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" font-family="Tahoma, 'Segoe UI', sans-serif">
+  <rect width="800" height="260" fill="#f8fafc"/>
+  <defs>
+    <marker id="b" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+  </defs>
+  <!-- Virtual Journal card -->
+  <rect x="20" y="30" width="360" height="200" rx="10" fill="#fff" stroke="#9333ea"/>
+  <text x="40" y="58" font-size="15" font-weight="bold" fill="#581c87">Virtual Journals (VJ) · รอลงบัญชี</text>
+  <rect x="40" y="75" width="320" height="30" rx="4" fill="#f5f3ff"/>
+  <text x="50" y="95" font-size="12" fill="#334155">☑ JV-VJ-0001   Dr Accounts Receivable 1,070.00   Cr Sales 1,000.00</text>
+  <rect x="40" y="112" width="320" height="30" rx="4" fill="#f5f3ff"/>
+  <text x="50" y="132" font-size="12" fill="#334155">☐ JV-VJ-0002   Dr Cash 500.00   Cr Accounts Receivable 500.00</text>
+  <rect x="40" y="185" width="150" height="28" rx="14" fill="#7c3aed"/>
+  <text x="115" y="203" font-size="12" fill="#fff" text-anchor="middle">Post to Journals</text>
+  <rect x="210" y="185" width="150" height="28" rx="14" fill="none" stroke="#94a3b8"/>
+  <text x="285" y="203" font-size="12" fill="#334155" text-anchor="middle">Delete (not posted)</text>
+  <!-- Journal card -->
+  <rect x="420" y="30" width="360" height="200" rx="10" fill="#fff" stroke="#4f46e5"/>
+  <text x="440" y="58" font-size="15" font-weight="bold" fill="#312e81">Journals · ลงบัญชีแล้ว</text>
+  <rect x="440" y="75" width="320" height="30" rx="4" fill="#eef2ff"/>
+  <text x="450" y="95" font-size="12" fill="#334155">JV-0001   posted 2026-01-05   [Reversed?]</text>
+  <rect x="440" y="112" width="320" height="30" rx="4" fill="#eef2ff"/>
+  <text x="450" y="132" font-size="12" fill="#334155">JV-0002 (reversal of JV-0001)</text>
+  <rect x="440" y="185" width="150" height="28" rx="14" fill="none" stroke="#4f46e5"/>
+  <text x="515" y="203" font-size="12" fill="#312e81" text-anchor="middle">Reverse Entry</text>
+  <line x1="382" y1="130" x2="418" y2="130" stroke="#475569" stroke-width="2" marker-end="url(#b)"/>
+  <text x="400" y="122" font-size="11" text-anchor="middle" fill="#334155">Post</text>
+  <text x="400" y="250" font-size="12" fill="#334155">Entries stay in Virtual Journals until you post them. Posted entries are changed only by a reversal.</text>
+</svg>

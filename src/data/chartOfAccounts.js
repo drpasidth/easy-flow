@@ -23,6 +23,8 @@ export const SALES_ROLE_LABELS = {
   COGS: 'ต้นทุนขาย (Dr)',
 };
 
+import { DEFAULT_COA } from './defaultCoa.js';
+
 const h = (code, nameTh, nameEn, type) => ({ code, nameTh, nameEn, type, header: true, postable: false });
 const a = (code, nameTh, nameEn, type, extra = {}) => ({ code, nameTh, nameEn, type, header: false, postable: true, ...extra });
 
@@ -106,7 +108,9 @@ export function withParents(accounts) {
   });
 }
 
-export const STANDARD_COA = withParents(STANDARD_COA_ROWS);
+// The default chart is the current chart of accounts (src/data/defaultCoa.js), with zero opening balances.
+// STANDARD_COA_ROWS above is kept only as the earlier template and is no longer used.
+export const STANDARD_COA = withParents(DEFAULT_COA);
 
 // Which accounts sales activities post to (shown on the Chart of Accounts page).
 export const SALES_POSTING_RULES = [

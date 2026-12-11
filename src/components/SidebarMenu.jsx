@@ -37,6 +37,7 @@ const SIDEBAR_GROUPS = [
     icon: Home,
     items: [
       { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, route: 'dashboard' },
+      { key: 'user_manual', label: 'User Manual', icon: BookOpen, route: 'user_manual' },
     ],
   },
   {
