@@ -1,0 +1,220 @@
+/* Theme Selector Styles */
+.theme-selector {
+  position: relative;
+  width: 100%;
+}
+
+.theme-selector-compact {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.theme-btn,
+.theme-btn-compact {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+}
+
+.theme-btn:hover,
+.theme-btn-compact:hover {
+  border-color: var(--accent);
+  background: var(--btn-outline-hover);
+}
+
+.theme-btn:focus,
+.theme-btn-compact:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
+}
+
+.theme-btn-compact {
+  padding: 0.5rem;
+  justify-content: center;
+  min-width: 44px;
+}
+
+.theme-icon,
+.theme-icon-compact {
+  font-size: 1.125rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.theme-icon-compact {
+  font-size: 1.25rem;
+}
+
+.theme-name,
+.theme-name-compact {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-name-compact {
+  font-size: 0.6875rem;
+  text-align: center;
+}
+
+.theme-chevron {
+  font-size: 0.625rem;
+  color: var(--muted);
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+
+.theme-dropdown,
+.theme-dropdown-compact {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  animation: dropdownFade 0.15s ease;
+}
+
+.theme-dropdown-compact {
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 200px;
+  right: auto;
+}
+
+@keyframes dropdownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.theme-dropdown-compact {
+  animation: dropdownFadeCompact 0.15s ease;
+}
+
+@keyframes dropdownFadeCompact {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.theme-option,
+.theme-option-compact {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+  text-align: left;
+}
+
+.theme-option-compact {
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.theme-option:hover,
+.theme-option-compact:hover {
+  background: var(--btn-outline-hover);
+}
+
+.theme-option.active,
+.theme-option-compact.active {
+  background: var(--accent);
+  color: var(--btn-primary-text);
+}
+
+.theme-option.active .theme-icon,
+.theme-option.active .theme-name,
+.theme-option.active .theme-name-en,
+.theme-option-compact.active .theme-icon-compact,
+.theme-option-compact.active .theme-name-compact {
+  color: var(--btn-primary-text);
+}
+
+.theme-option.active .theme-check,
+.theme-option-compact.active .theme-check {
+  color: var(--btn-primary-text);
+}
+
+.theme-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.theme-name-en {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.theme-option.active .theme-name-en {
+  color: var(--btn-primary-text);
+  opacity: 0.8;
+}
+
+.theme-check {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.theme-selector-loading {
+  width: 100%;
+  height: 38px;
+  background: var(--border);
+  border-radius: 6px;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .theme-dropdown {
+    left: -4px;
+    right: -4px;
+  }
+}

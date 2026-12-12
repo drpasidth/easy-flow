@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Settings, BookOpen, Users, ShoppingCart, DollarSign, Truck, FileText, Home, LogOut, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Settings, BookOpen, Users, ShoppingCart, DollarSign, Truck, FileText, Home, LogOut, BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from './AuthGate';
 import { useI18n } from '../i18n/i18n';
 import { routeModule } from '../data/users';
+import ThemeSelector from './ThemeSelector';
 import './SidebarMenu.css';
 
 const ICONS = {
@@ -34,86 +35,94 @@ const SIDEBAR_GROUPS = [
   {
     key: 'home',
     label: 'Home',
+    shortLabel: 'Home',
     icon: Home,
     items: [
-      { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, route: 'dashboard' },
-      { key: 'user_manual', label: 'User Manual', icon: BookOpen, route: 'user_manual' },
+      { key: 'dashboard', label: 'Dashboard', shortLabel: 'Dash', icon: LayoutDashboard, route: 'dashboard' },
+      { key: 'user_manual', label: 'User Manual', shortLabel: 'Manual', icon: BookOpen, route: 'user_manual' },
     ],
   },
   {
     key: 'settings',
     label: 'Settings',
+    shortLabel: 'Settings',
     icon: Settings,
     items: [
-      { key: 'user_management', label: 'User Management', icon: Users, route: 'user_management' },
-      { key: 'activity_log', label: 'Activity Log', icon: FileText, route: 'activity_log' },
-      { key: 'company_settings', label: 'Company Settings', icon: Settings, route: 'company_settings' },
-      { key: 'accounts', label: 'Chart of Accounts', icon: DollarSign, route: 'accounts' },
-      { key: 'currencies', label: 'Currencies', icon: DollarSign, route: 'currencies' },
+      { key: 'user_management', label: 'User Management', shortLabel: 'Users', icon: Users, route: 'user_management' },
+      { key: 'activity_log', label: 'Activity Log', shortLabel: 'Activity', icon: FileText, route: 'activity_log' },
+      { key: 'company_settings', label: 'Company Settings', shortLabel: 'Company', icon: Settings, route: 'company_settings' },
+      { key: 'accounts', label: 'Chart of Accounts', shortLabel: 'Accounts', icon: DollarSign, route: 'accounts' },
+      { key: 'currencies', label: 'Currencies', shortLabel: 'Currency', icon: DollarSign, route: 'currencies' },
     ],
   },
   {
     key: 'journals',
     label: 'Journals',
+    shortLabel: 'Journals',
     icon: BookOpen,
     items: [
-      { key: 'journals', label: 'Journals', icon: BookOpen, route: 'journals' },
-      { key: 'virtual_journals', label: 'Virtual Journals', icon: BookOpen, route: 'virtual_journals' },
-      { key: 'ai_ocr_journal', label: 'AI OCR Journal', icon: BookOpen, route: 'ai_ocr_journal' },
+      { key: 'journals', label: 'Journals', shortLabel: 'Journals', icon: BookOpen, route: 'journals' },
+      { key: 'virtual_journals', label: 'Virtual Journals', shortLabel: 'Virtual', icon: BookOpen, route: 'virtual_journals' },
+      { key: 'ai_ocr_journal', label: 'AI OCR Journal', shortLabel: 'AI OCR', icon: BookOpen, route: 'ai_ocr_journal' },
     ],
   },
   {
     key: 'contacts',
     label: 'Contacts',
+    shortLabel: 'Contacts',
     icon: Users,
     items: [
-      { key: 'contacts', label: 'Contacts', icon: Users, route: 'contacts' },
+      { key: 'contacts', label: 'Contacts', shortLabel: 'Contacts', icon: Users, route: 'contacts' },
     ],
   },
   {
     key: 'inventory',
     label: 'Inventory',
+    shortLabel: 'Inventory',
     icon: ShoppingCart,
     items: [
-      { key: 'inventory', label: 'Inventory / Products', icon: ShoppingCart, route: 'products' },
-      { key: 'product_settings', label: 'Item Code & Categories', icon: Settings, route: 'product_settings' },
-      { key: 'stock_issue_receive', label: 'Stock Issue/Receive', icon: ShoppingCart, route: 'stock' },
-      { key: 'inventory_reports', label: 'Inventory Reports', icon: ShoppingCart, route: 'inventory_reports' },
+      { key: 'inventory', label: 'Inventory / Products', shortLabel: 'Products', icon: ShoppingCart, route: 'products' },
+      { key: 'product_settings', label: 'Item Code & Categories', shortLabel: 'Categories', icon: Settings, route: 'product_settings' },
+      { key: 'stock_issue_receive', label: 'Stock Issue/Receive', shortLabel: 'Stock', icon: ShoppingCart, route: 'stock' },
+      { key: 'inventory_reports', label: 'Inventory Reports', shortLabel: 'Reports', icon: ShoppingCart, route: 'inventory_reports' },
     ],
   },
   {
     key: 'purchase',
     label: 'Purchase',
+    shortLabel: 'Purchase',
     icon: ShoppingCart,
     items: [
-      { key: 'purchase_orders', label: 'Purchase Order', icon: ShoppingCart, route: 'purchase_orders' },
-      { key: 'account_payables', label: 'Account Payables', icon: DollarSign, route: 'account_payables' },
+      { key: 'purchase_orders', label: 'Purchase Order', shortLabel: 'PO', icon: ShoppingCart, route: 'purchase_orders' },
+      { key: 'account_payables', label: 'Account Payables', shortLabel: 'Payables', icon: DollarSign, route: 'account_payables' },
     ],
   },
   {
     key: 'sales',
     label: 'Sales',
+    shortLabel: 'Sales',
     icon: DollarSign,
     items: [
-      { key: 'sales_receivables', label: 'Sales Receivables', icon: DollarSign, route: 'sales_receivables' },
-      { key: 'quotations', label: 'Quotations', icon: DollarSign, route: 'quotations' },
-      { key: 'sales_orders', label: 'Sales Orders', icon: DollarSign, route: 'sales_orders' },
-      { key: 'invoices', label: 'Invoices', icon: FileText, route: 'invoices' },
-      { key: 'receipts', label: 'Receipts', icon: FileText, route: 'receipts' },
-      { key: 'delivery_notes', label: 'Delivery Notes', icon: Truck, route: 'delivery_notes' },
-      { key: 'credit_debit_notes', label: 'Credit/Debit Notes', icon: DollarSign, route: 'credit_debit_notes' },
-      { key: 'sales_report', label: 'Sales Report', icon: BarChart3, route: 'sales_report' },
+      { key: 'sales_receivables', label: 'Sales Receivables', shortLabel: 'Receiv.', icon: DollarSign, route: 'sales_receivables' },
+      { key: 'quotations', label: 'Quotations', shortLabel: 'Quotes', icon: DollarSign, route: 'quotations' },
+      { key: 'sales_orders', label: 'Sales Orders', shortLabel: 'SO', icon: DollarSign, route: 'sales_orders' },
+      { key: 'invoices', label: 'Invoices', shortLabel: 'Invoices', icon: FileText, route: 'invoices' },
+      { key: 'receipts', label: 'Receipts', shortLabel: 'Receipts', icon: FileText, route: 'receipts' },
+      { key: 'delivery_notes', label: 'Delivery Notes', shortLabel: 'Delivery', icon: Truck, route: 'delivery_notes' },
+      { key: 'credit_debit_notes', label: 'Credit/Debit Notes', shortLabel: 'C/D Notes', icon: DollarSign, route: 'credit_debit_notes' },
+      { key: 'sales_report', label: 'Sales Report', shortLabel: 'Report', icon: BarChart3, route: 'sales_report' },
     ],
   },
   {
     key: 'financial_statements',
     label: 'Financial Statements',
+    shortLabel: 'Financial',
     icon: BarChart3,
     items: [
-      { key: 'trial_balance', label: 'Trial Balance', icon: BarChart3, route: 'trial_balance' },
-      { key: 'cash_flow', label: 'Cash Flow', icon: BarChart3, route: 'cash_flow' },
-      { key: 'profit_loss', label: 'Profit & Loss', icon: BarChart3, route: 'profit_loss' },
-      { key: 'balance_sheet', label: 'Balance Sheet', icon: BarChart3, route: 'balance_sheet' },
+      { key: 'trial_balance', label: 'Trial Balance', shortLabel: 'Trial Bal', icon: BarChart3, route: 'trial_balance' },
+      { key: 'cash_flow', label: 'Cash Flow', shortLabel: 'Cash Flow', icon: BarChart3, route: 'cash_flow' },
+      { key: 'profit_loss', label: 'Profit & Loss', shortLabel: 'P&L', icon: BarChart3, route: 'profit_loss' },
+      { key: 'balance_sheet', label: 'Balance Sheet', shortLabel: 'Bal Sheet', icon: BarChart3, route: 'balance_sheet' },
     ],
   },
 ];
@@ -134,6 +143,7 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
   // Inventory group is open on load so Inventory / Products is visible straight away.
   const [openGroup, setOpenGroup] = useState('inventory');
   const firstRender = useRef(true);
+  const [collapsed, setCollapsed] = useState(false);
 
   // When the route changes, open the group that contains it (skip the first render).
   useEffect(() => {
@@ -146,63 +156,113 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
     setOpenGroup(openGroup === key ? null : key);
   };
 
+  const sidebarWidth = collapsed ? 72 : 260;
+
   return (
-    <aside className="sidebar-menu">
+    <aside className="sidebar-menu" style={{ width: sidebarWidth }}>
       <div className="sidebar-brand">
-        <div className="brand-text">Easy-Flow</div>
-        <button
-          type="button"
-          onClick={() => setLang(lang === 'en' ? 'th' : 'en')}
-          title={t('Switch language')}
-          aria-label={t('Switch language')}
-          style={{ marginTop: 6, fontSize: 12, padding: '2px 10px', borderRadius: 12, border: '1px solid currentColor', background: 'transparent', color: 'inherit', cursor: 'pointer' }}
-        >
-          {lang === 'en' ? 'ไทย / TH' : 'English / EN'}
-        </button>
+        {!collapsed && <div className="brand-text">Easy-Flow</div>}
+        <div className="brand-actions">
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'en' ? 'th' : 'en')}
+              title={t('Switch language')}
+              aria-label={t('Switch language')}
+              style={{ fontSize: 12, padding: '2px 10px', borderRadius: 12, border: '1px solid currentColor', background: 'transparent', color: 'inherit', cursor: 'pointer' }}
+            >
+              {lang === 'en' ? 'ไทย / TH' : 'English / EN'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed(!collapsed)}
+            title={collapsed ? t('Expand menu') : t('Collapse menu')}
+            aria-label={collapsed ? t('Expand menu') : t('Collapse menu')}
+            className="sidebar-toggle"
+          >
+            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
       </div>
       {visibleGroups.map((group) => {
         const active = isGroupActive(group);
         return (
           <div key={group.key} className="sidebar-group">
-            <div
-              className={`sidebar-group-label ${active ? 'active' : ''} ${openGroup === group.key ? 'open' : ''}`}
-              onClick={() => toggleGroup(group.key)}
-              tabIndex={0}
-              role="button"
-              onKeyDown={(e) => { if (e.key === 'Enter') toggleGroup(group.key); }}
-            >
-              <group.icon className="sidebar-icon" size={16} />
-              {t(group.label)}
-              {groupPendingCounts[group.key] > 0 && (
-                <span
-                  className="sidebar-badge"
-                  title={`${groupPendingCounts[group.key]} pending`}
-                  style={{ marginLeft: 'auto', borderRadius: 10, padding: '0 7px', fontSize: 11, fontWeight: 600, lineHeight: '18px', ...(pendingColors[group.key] || { background: '#dc2626', color: '#fff' }) }}
+            {!collapsed ? (
+              // Expanded mode
+              <>
+                <div
+                  className={`sidebar-group-label ${active ? 'active' : ''} ${openGroup === group.key ? 'open' : ''}`}
+                  onClick={() => toggleGroup(group.key)}
+                  tabIndex={0}
+                  role="button"
+                  onKeyDown={(e) => { if (e.key === 'Enter') toggleGroup(group.key); }}
                 >
-                  {groupPendingCounts[group.key]}
-                </span>
-              )}
-            </div>
-            {openGroup === group.key && (
-              <div className="sidebar-items">
+                  <group.icon className="sidebar-icon" size={16} />
+                  {t(group.label)}
+                  {groupPendingCounts[group.key] > 0 && (
+                    <span
+                      className="sidebar-badge"
+                      title={`${groupPendingCounts[group.key]} pending`}
+                      style={{ marginLeft: 'auto', borderRadius: 10, padding: '0 7px', fontSize: 11, fontWeight: 600, lineHeight: '18px', ...(pendingColors[group.key] || { background: '#dc2626', color: '#fff' }) }}
+                    >
+                      {groupPendingCounts[group.key]}
+                    </span>
+                  )}
+                </div>
+                {openGroup === group.key && (
+                  <div className="sidebar-items">
+                    {group.items.map((item) => {
+                      const itemActive = item.route === activeRoute;
+                      return (
+                        <div
+                          key={item.key}
+                          className={`sidebar-item ${itemActive ? 'active' : ''}`}
+                          onClick={() => onRouteChange(item.route)}
+                          tabIndex={0}
+                          role="button"
+                          onKeyDown={(e) => { if (e.key === 'Enter') onRouteChange(item.route); }}
+                        >
+                          <item.icon className="sidebar-item-icon" size={14} />
+                          {t(item.label)}
+                          {pendingCounts[item.route] > 0 && (
+                            <span
+                              className="sidebar-badge"
+                              title={`${pendingCounts[item.route]} pending`}
+                              style={{ marginLeft: 'auto', borderRadius: 10, padding: '0 7px', fontSize: 11, fontWeight: 600, lineHeight: '18px', ...(pendingColors[item.route] || { background: '#dc2626', color: '#fff' }) }}
+                            >
+                              {pendingCounts[item.route]}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              // Collapsed mode - show items as icon + short label beneath
+              <div className="sidebar-collapsed-group">
                 {group.items.map((item) => {
                   const itemActive = item.route === activeRoute;
                   return (
                     <div
                       key={item.key}
-                      className={`sidebar-item ${itemActive ? 'active' : ''}`}
+                      className={`sidebar-collapsed-item ${itemActive ? 'active' : ''}`}
                       onClick={() => onRouteChange(item.route)}
                       tabIndex={0}
                       role="button"
                       onKeyDown={(e) => { if (e.key === 'Enter') onRouteChange(item.route); }}
+                      title={t(item.label)}
                     >
-                      <item.icon className="sidebar-item-icon" size={14} />
-                      {t(item.label)}
+                      <item.icon className="sidebar-collapsed-icon" size={20} />
+                      <span className="sidebar-collapsed-label">{t(item.shortLabel)}</span>
                       {pendingCounts[item.route] > 0 && (
                         <span
                           className="sidebar-badge"
                           title={`${pendingCounts[item.route]} pending`}
-                          style={{ marginLeft: 'auto', borderRadius: 10, padding: '0 7px', fontSize: 11, fontWeight: 600, lineHeight: '18px', ...(pendingColors[item.route] || { background: '#dc2626', color: '#fff' }) }}
+                          style={{ borderRadius: 10, padding: '0 6px', fontSize: 10, fontWeight: 600, lineHeight: '16px', ...(pendingColors[item.route] || { background: '#dc2626', color: '#fff' }) }}
                         >
                           {pendingCounts[item.route]}
                         </span>
@@ -217,17 +277,41 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
       })}
 
       <div className="sidebar-footer">
-        <div
-          className="sidebar-item"
-          onClick={logout}
-          tabIndex={0}
-          role="button"
-          title={`Log out ${user?.displayName || user?.username || ''}`}
-          onKeyDown={(e) => { if (e.key === 'Enter') logout(); }}
-        >
-          <LogOut className="sidebar-item-icon" size={14} />
-          {t('Log out')}{user?.username ? ` (${user.username})` : ''}
-        </div>
+        {!collapsed ? (
+          <>
+            <div className="sidebar-theme-selector" style={{ padding: '0 1rem 0.5rem' }}>
+              <ThemeSelector />
+            </div>
+            <div
+              className="sidebar-item"
+              onClick={logout}
+              tabIndex={0}
+              role="button"
+              title={`Log out ${user?.displayName || user?.username || ''}`}
+              onKeyDown={(e) => { if (e.key === 'Enter') logout(); }}
+            >
+              <LogOut className="sidebar-item-icon" size={14} />
+              {t('Log out')}{user?.username ? ` (${user.username})` : ''}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="sidebar-theme-selector" style={{ padding: '0.5rem 0.25rem' }}>
+              <ThemeSelector compact />
+            </div>
+            <div
+              className="sidebar-collapsed-item"
+              onClick={logout}
+              tabIndex={0}
+              role="button"
+              title={t('Log out')}
+              onKeyDown={(e) => { if (e.key === 'Enter') logout(); }}
+            >
+              <LogOut className="sidebar-collapsed-icon" size={20} />
+              <span className="sidebar-collapsed-label">{t('Logout')}</span>
+            </div>
+          </>
+        )}
       </div>
     </aside>
   );
