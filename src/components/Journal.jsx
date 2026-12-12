@@ -45,8 +45,36 @@ export function presetRange(preset, customFrom, customTo) {
 // When onPost is given, each entry shows a Post button that moves it to Journals.
 // Optional multi-select (used by Virtual Journals): selectedIds, onToggleSelect(je), onToggleSelectAll(list), onPostSelected().
 // Only balanced entries can be selected.
-export default function JournalList({ journals: allJournals, formatDateTH, title = 'Journals', emptyText, onPost, onDelete, toolbar, notice, selectedIds, onToggleSelect, onToggleSelectAll, onPostSelected, showDateFilter = false, onReverseConfirm }) {
+export default function JournalList({ journals: allJournals, formatDateTH, title = 'Journals', emptyText, onPost, onDelete, toolbar, notice, selectedIds, onToggleSelect, onToggleSelectAll, onPostSelected, showDateFilter = false, onReverseConfirm, accounts, onUpdate }) {
   const { t } = useI18n();
+  // Editing a virtual journal entry: change description, account (per line), Dr and Cr.
+  const [editId, setEditId] = useState(null);
+  const [editDesc, setEditDesc] = useState('');
+  const [editLines, setEditLines] = useState([]);
+  const [editError, setEditError] = useState('');
+  const editablePostable = (accounts || []).filter((a) => a.postable !== false && !a.header);
+  const startEdit = (je) => {
+    setEditId(je.id);
+    setEditDesc(je.description || '');
+    setEditLines(je.lines.map((l) => ({ code: String(l.code), name: l.name, debit: Number(l.debit || 0), credit: Number(l.credit || 0) })));
+    setEditError('');
+  };
+  const cancelEdit = () => { setEditId(null); setEditError(''); };
+  const changeEditLine = (i, patch) => setEditLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+  const saveEdit = (je) => {
+    const dr = editLines.reduce((s, l) => s + Number(l.debit || 0), 0);
+    const cr = editLines.reduce((s, l) => s + Number(l.credit || 0), 0);
+    if (editLines.length < 2) return setEditError(t('An entry needs at least 2 lines'));
+    if (editLines.some((l) => !l.code)) return setEditError(t('Select an account for every line'));
+    if (Math.abs(dr - cr) >= 0.005) return setEditError(`${t('Unbalanced entries cannot be posted')} (Dr ${money(dr)} / Cr ${money(cr)})`);
+    const lines = editLines.map((l) => {
+      const acc = editablePostable.find((a) => String(a.code) === String(l.code));
+      return { code: String(l.code), name: acc ? acc.nameTh : l.name, debit: Number(l.debit || 0), credit: Number(l.credit || 0), description: l.description || '' };
+    });
+    onUpdate(je, { description: editDesc, lines });
+    setEditId(null);
+    setEditError('');
+  };
   const now = new Date();
   // Reverse Entry: one posted entry is selected, then the modal shows its opposite and Confirm posts it as a new JV.
   const [reverseSelId, setReverseSelId] = useState(null);
@@ -96,7 +124,24 @@ export default function JournalList({ journals: allJournals, formatDateTH, title
     </div>
   );
   return (
-    <div className="page">
+    <div className="page je-compact">
+      <style>{`
+        .je-compact, .je-compact .je-card, .je-compact .je-card .card-header, .je-compact .je-card .card-title { text-align: left !important; justify-content: flex-start; }
+        .je-compact .je-card { width: 100%; box-sizing: border-box; margin-left: 0 !important; margin-right: 0 !important; margin-bottom: 10px !important; padding: 10px 14px !important; }
+        .je-compact .je-card .card-header { justify-content: flex-start !important; }
+        .je-compact .je-card .card-header > span:first-child { flex: 0 1 auto !important; justify-content: flex-start !important; margin: 0 !important; padding: 0 !important; text-align: left !important; }
+        .je-compact .je-card .card-header > span:last-child { margin-left: auto !important; margin-right: 0 !important; }
+        .je-compact .je-card .card-header input[type="radio"], .je-compact .je-card .card-header input[type="checkbox"] { margin-left: 0 !important; }
+        .je-compact .je-card .card-header { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 0 0 6px; min-height: 0; line-height: 1.3; border-bottom: 1px solid var(--border, #e5e7eb); }
+        .je-compact .je-card .card-header > span:first-child { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .je-compact .je-card .card-header > span:last-child { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .je-compact .je-card .card-header input[type="radio"], .je-compact .je-card .card-header input[type="checkbox"] { margin: 0 4px 0 0; }
+        .je-compact .je-card .card-header .badge { padding: 1px 6px; }
+        .je-compact .je-card table.table th,
+        .je-compact .je-card table.table td { padding: 4px 8px !important; line-height: 1.35; vertical-align: middle; }
+        .je-compact .je-card table.table tr:last-child td { border-top: 1px solid var(--border, #e5e7eb); }
+        .je-compact .je-card .btn-sm { padding: 2px 8px; }
+      `}</style>
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div className="page-title">{t(title)}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -191,7 +236,7 @@ export default function JournalList({ journals: allJournals, formatDateTH, title
         const cr = je.lines.reduce((s, l) => s + Number(l.credit || 0), 0);
         const balanced = Math.abs(dr - cr) < 0.005;
         return (
-          <div key={je.id} className="card" style={{ marginBottom: 16 }}>
+          <div key={je.id} className="card je-card">
             <div className="card-header">
               <span className="card-title" style={{ display: 'flex', alignItems: 'center' }}>
                 {onReverseConfirm && (
@@ -244,7 +289,18 @@ export default function JournalList({ journals: allJournals, formatDateTH, title
                     </span>
                   </>
                 )}
-                {onPost && (
+                {onUpdate && je.posted === false && editId !== je.id && (
+                  <button className="btn btn-sm" style={{ marginLeft: 12 }} onClick={() => startEdit(je)} title={t('Edit this entry')}>
+                    {t('Edit')}
+                  </button>
+                )}
+                {editId === je.id && (
+                  <>
+                    <button className="btn btn-primary btn-sm" style={{ marginLeft: 12 }} onClick={() => saveEdit(je)}>{t('Save')}</button>
+                    <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={cancelEdit}>{t('Cancel')}</button>
+                  </>
+                )}
+                {onPost && editId !== je.id && (
                   <button
                     className="btn btn-primary btn-sm"
                     style={{ marginLeft: 12 }}
@@ -267,8 +323,46 @@ export default function JournalList({ journals: allJournals, formatDateTH, title
                 )}
               </span>
             </div>
-            {!collapsed[je.id] && (
-            <table className="table">
+            {!collapsed[je.id] && editId === je.id && (
+            <div>
+              <div style={{ marginBottom: 8 }}>
+                <input type="text" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} placeholder={t('Description')} style={{ width: '100%', padding: '6px 8px', boxSizing: 'border-box' }} />
+              </div>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t('Account')}</th>
+                    <th className="text-end">{t('Debit (Dr)')}</th>
+                    <th className="text-end">{t('Credit (Cr)')}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {editLines.map((l, i) => (
+                    <tr key={i}>
+                      <td>
+                        <select value={l.code} onChange={(e) => changeEditLine(i, { code: e.target.value })} style={{ width: '100%', padding: '4px' }}>
+                          <option value="">— {t('Select account')} —</option>
+                          {editablePostable.map((a) => (
+                            <option key={a.code} value={a.code}>{a.code} · {a.nameTh}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td><input type="number" min="0" step="0.01" value={l.debit} onChange={(e) => changeEditLine(i, { debit: e.target.value })} style={{ width: 120, padding: '4px', textAlign: 'right' }} /></td>
+                      <td><input type="number" min="0" step="0.01" value={l.credit} onChange={(e) => changeEditLine(i, { credit: e.target.value })} style={{ width: 120, padding: '4px', textAlign: 'right' }} /></td>
+                      <td><button type="button" className="btn btn-sm" onClick={() => setEditLines((ls) => ls.filter((_, idx) => idx !== i))} title={t('Remove line')} style={{ color: '#b91c1c' }}>✕</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditLines((ls) => [...ls, { code: '', name: '', debit: 0, credit: 0 }])}>+ {t('Add line')}</button>
+                {editError && <span style={{ color: '#b91c1c', fontSize: 13 }}>{editError}</span>}
+              </div>
+            </div>
+            )}
+            {!collapsed[je.id] && editId !== je.id && (
+            <table className="table" style={{ marginTop: 0 }}>
               <thead>
                 <tr>
                   <th>{t('Code')}</th>

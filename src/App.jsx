@@ -37,6 +37,8 @@ import {
 } from './data/mockData';
 import { STANDARD_COA, buildSalesJournalLines, buildReceiptJournalLines, withParents } from './data/chartOfAccounts';
 import JournalForm from './components/JournalForm';
+import AiOcr from './components/AiOcr';
+import AiChat from './components/AiChat';
 import Dashboard from './components/Dashboard';
 import ActivityLog from './components/ActivityLog';
 import UserManual from './components/UserManual';
@@ -519,6 +521,18 @@ function App() {
   const [showJournalForm, setShowJournalForm] = useState(false);
   useEffect(() => { setShowJournalForm(false); setSelectedVJ([]); }, [view]);
   const [journalNotice, setJournalNotice] = useState(null);
+  const saveOcrJournal = (je) => {
+    const entry = addJournalEntry(je);
+    const target = entry.posted ? 'journals' : 'virtual_journals';
+    setJournalNotice({
+      view: target,
+      text: entry.posted
+        ? `บันทึกรายการ ${entry.no} ลงสมุดรายวัน (Journals) จาก AI-OCR แล้ว`
+        : `บันทึกรายการ ${entry.no} จาก AI-OCR เป็นสมุดรายวันเสมือนแล้ว กด Post เพื่อลงสมุดรายวัน`,
+    });
+    setView(target);
+    return entry;
+  };
   const saveManualJournal = (je) => {
     const entry = addJournalEntry(je);
     const target = entry.posted ? 'journals' : 'virtual_journals';
@@ -576,6 +590,12 @@ function App() {
     setSelectedVJ([]);
     setJournalNotice({ view: 'journals', text: `โพสต์ ${targets.length} รายการลงสมุดรายวัน (Journals) แล้ว` });
     setView('journals');
+  };
+  // Save edits made on a virtual journal entry (description and lines). Posted entries are not changed.
+  const updateVirtualJournal = (je, changes) => {
+    if (je.posted !== false) return;
+    setJournals((prev) => prev.map((j) => (j.id === je.id ? { ...j, ...changes, updatedAt: new Date().toISOString() } : j)));
+    setJournalNotice({ view: 'virtual_journals', text: `แก้ไขรายการ ${je.no} แล้ว` });
   };
   const deleteVirtualJournal = (je) => {
     if (je.posted !== false) return;
@@ -1600,6 +1620,8 @@ function App() {
             emptyText={t('No entries in virtual journals yet')}
             onPost={postVirtualJournal}
             onDelete={deleteVirtualJournal}
+            accounts={chartOfAccounts}
+            onUpdate={updateVirtualJournal}
             selectedIds={selectedVJ}
             onToggleSelect={toggleSelectVJ}
             onToggleSelectAll={toggleSelectAllVJ}
@@ -1633,6 +1655,8 @@ function App() {
         return <ActivityLog />;
       case 'user_manual':
         return <UserManual />;
+      case 'ai_ocr_journal':
+        return <AiOcr accounts={chartOfAccounts} contacts={contactList} onCreateContact={saveContact} onCreateJournal={saveOcrJournal} />;
       case 'trial_balance':
       case 'cash_flow':
       case 'profit_loss':
@@ -1678,8 +1702,9 @@ function App() {
           pendingColors={{ virtual_journals: vjBadgeColor, journals: vjBadgeColor }}
         />
           <main className="app-main">
+            <AiChat accounts={chartOfAccounts} onCreateJournal={saveOcrJournal} />
             <div className="app-header">
-              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
+              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
             </div>
             {routeModule(view) && !can(routeModule(view), 'view')
               ? <div className="page"><div className="card">{t('You do not have access to this page')}</div></div>

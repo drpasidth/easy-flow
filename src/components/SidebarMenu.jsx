@@ -63,8 +63,8 @@ const SIDEBAR_GROUPS = [
     items: [
       { key: 'journals', label: 'Journals', shortLabel: 'Journals', icon: BookOpen, route: 'journals' },
       { key: 'virtual_journals', label: 'Virtual Journals', shortLabel: 'Virtual', icon: BookOpen, route: 'virtual_journals' },
-      { key: 'ai_ocr_journal', label: 'AI OCR Journal', shortLabel: 'AI OCR', icon: BookOpen, route: 'ai_ocr_journal' },
-    ],
+      { key: 'ai_ocr_journal', label: 'AI-OCR', shortLabel: 'AI-OCR', icon: BookOpen, route: 'ai_ocr_journal' },
+        ],
   },
   {
     key: 'contacts',
