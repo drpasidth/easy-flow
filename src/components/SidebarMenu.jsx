@@ -123,6 +123,7 @@ const SIDEBAR_GROUPS = [
       { key: 'cash_flow', label: 'Cash Flow', shortLabel: 'Cash Flow', icon: BarChart3, route: 'cash_flow' },
       { key: 'profit_loss', label: 'Profit & Loss', shortLabel: 'P&L', icon: BarChart3, route: 'profit_loss' },
       { key: 'balance_sheet', label: 'Balance Sheet', shortLabel: 'Bal Sheet', icon: BarChart3, route: 'balance_sheet' },
+      { key: 'financial_ratios', label: 'Financial Ratios', shortLabel: 'Ratios', icon: BarChart3, route: 'financial_ratios' },
     ],
   },
 ];

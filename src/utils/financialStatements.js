@@ -103,6 +103,39 @@ export function balanceSheet(journals, accountMap, range) {
   };
 }
 
+// ---- Financial Ratios ----
+// Built from the balance sheet (as of range.to) and P&L (within range).
+// Current assets = asset codes not starting with "12" (fixed assets); current liabilities = all liabilities.
+// Inventory is detected by account name (สินค้า / inventory) for the quick ratio.
+const INVENTORY_NAME = /สินค้า|inventory/i;
+
+export function financialRatios(journals, accountMap, range) {
+  const bs = balanceSheet(journals, accountMap, range);
+  const pl = profitAndLoss(journals, accountMap, range);
+  const div = (a, b) => (b ? a / b : null);
+
+  const currentAssets = r2(bs.assets.filter((r) => !String(r.code).startsWith('12')).reduce((s, r) => s + r.amount, 0));
+  const inventory = r2(bs.assets.filter((r) => INVENTORY_NAME.test(r.name)).reduce((s, r) => s + r.amount, 0));
+  const currentLiabilities = bs.totalLiabilities;
+  const totalAssets = bs.totalAssets;
+  const totalLiabilities = bs.totalLiabilities;
+  const totalEquity = bs.totalEquity;
+  const netProfit = pl.netProfit;
+  const revenue = pl.totalRevenue;
+
+  const ratios = [
+    { group: 'สภาพคล่อง (Liquidity)', key: 'current', label: 'Current Ratio', formula: 'สินทรัพย์หมุนเวียน ÷ หนี้สินหมุนเวียน', value: div(currentAssets, currentLiabilities), unit: 'x', good: 'ควรมากกว่า 1.5x' },
+    { group: 'สภาพคล่อง (Liquidity)', key: 'quick', label: 'Quick Ratio', formula: '(สินทรัพย์หมุนเวียน − สินค้า) ÷ หนี้สินหมุนเวียน', value: div(currentAssets - inventory, currentLiabilities), unit: 'x', good: 'ควรมากกว่า 1.0x' },
+    { group: 'ความสามารถในการทำกำไร (Profitability)', key: 'npm', label: 'Net Profit Margin', formula: 'กำไรสุทธิ ÷ รายได้รวม', value: div(netProfit, revenue), unit: '%', good: 'ยิ่งสูงยิ่งดี' },
+    { group: 'ความสามารถในการทำกำไร (Profitability)', key: 'roa', label: 'Return on Assets (ROA)', formula: 'กำไรสุทธิ ÷ สินทรัพย์รวม', value: div(netProfit, totalAssets), unit: '%', good: 'ยิ่งสูงยิ่งดี' },
+    { group: 'ความสามารถในการทำกำไร (Profitability)', key: 'roe', label: 'Return on Equity (ROE)', formula: 'กำไรสุทธิ ÷ ส่วนของผู้ถือหุ้น', value: div(netProfit, totalEquity), unit: '%', good: 'ยิ่งสูงยิ่งดี' },
+    { group: 'โครงสร้างเงินทุน (Leverage)', key: 'de', label: 'Debt to Equity', formula: 'หนี้สินรวม ÷ ส่วนของผู้ถือหุ้น', value: div(totalLiabilities, totalEquity), unit: 'x', good: 'ยิ่งต่ำยิ่งดี' },
+    { group: 'โครงสร้างเงินทุน (Leverage)', key: 'debtRatio', label: 'Debt Ratio', formula: 'หนี้สินรวม ÷ สินทรัพย์รวม', value: div(totalLiabilities, totalAssets), unit: '%', good: 'ยิ่งต่ำยิ่งดี' },
+    { group: 'โครงสร้างเงินทุน (Leverage)', key: 'equityRatio', label: 'Equity Ratio', formula: 'ส่วนของผู้ถือหุ้น ÷ สินทรัพย์รวม', value: div(totalEquity, totalAssets), unit: '%', good: 'ยิ่งสูงยิ่งดี' },
+  ];
+  return { ratios, inputs: { currentAssets, inventory, currentLiabilities, totalAssets, totalLiabilities, totalEquity, revenue, netProfit } };
+}
+
 // ---- Cash Flow (direct method) ----
 // A journal entry affects cash when it has at least one cash/bank line.
 // Each non-cash line explains the cash movement: cash in/out = -(debit - credit).

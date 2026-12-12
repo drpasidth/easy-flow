@@ -1637,6 +1637,7 @@ function App() {
       case 'cash_flow':
       case 'profit_loss':
       case 'balance_sheet':
+      case 'financial_ratios':
         return <FinancialStatements view={view} journals={postedJournals} accounts={chartOfAccounts} />;
       case 'dashboard':
       default:

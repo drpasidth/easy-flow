@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { DATE_PRESETS, presetRange, monthKey } from './Journal';
-import { accountMapOf, trialBalance, profitAndLoss, balanceSheet, cashFlow } from '../utils/financialStatements';
+import { accountMapOf, trialBalance, profitAndLoss, balanceSheet, cashFlow, financialRatios } from '../utils/financialStatements';
 import { exportStatementExcel, exportStatementPdf } from '../utils/statementExport';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -11,7 +11,43 @@ const TITLES = {
   profit_loss: 'Profit & Loss (งบกำไรขาดทุน)',
   balance_sheet: 'Balance Sheet (งบแสดงฐานะการเงิน)',
   cash_flow: 'Cash Flow Statement (งบกระแสเงินสด)',
+  financial_ratios: 'Financial Ratios (อัตราส่วนทางการเงิน)',
 };
+
+const fmtRatio = (r) => {
+  if (r.value === null || !Number.isFinite(r.value)) return '—';
+  if (r.unit === '%') return `${(r.value * 100).toFixed(2)}%`;
+  return `${r.value.toFixed(2)}x`;
+};
+
+function RatiosView({ journals, accountMap, range }) {
+  const { ratios } = financialRatios(journals, accountMap, range);
+  const groups = [...new Set(ratios.map((r) => r.group))];
+  return (
+    <>
+      {groups.map((g) => (
+        <div className="card" key={g} style={{ marginBottom: 12 }}>
+          <div className="card-header"><span className="card-title">{g}</span></div>
+          <table className="table">
+            <thead>
+              <tr><th>อัตราส่วน</th><th>สูตรคำนวณ</th><th className="text-end">ค่า</th><th>เกณฑ์</th></tr>
+            </thead>
+            <tbody>
+              {ratios.filter((r) => r.group === g).map((r) => (
+                <tr key={r.key}>
+                  <td>{r.label}</td>
+                  <td className="text-muted">{r.formula}</td>
+                  <td className="text-end" style={{ fontWeight: 600 }}>{fmtRatio(r)}</td>
+                  <td className="text-muted">{r.good}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </>
+  );
+}
 
 function Badge({ ok, yes, no }) {
   return (
@@ -224,12 +260,14 @@ export default function FinancialStatements({ view, journals, accounts }) {
     <div className="page">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div className="page-title">{TITLES[view]}</div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="btn btn-outline btn-sm" onClick={onExcel}>Export Excel</button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={onPdf} disabled={exporting}>
-            {exporting ? 'Exporting...' : 'Export PDF'}
-          </button>
-        </div>
+        {view !== 'financial_ratios' && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={onExcel}>Export Excel</button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={onPdf} disabled={exporting}>
+              {exporting ? 'Exporting...' : 'Export PDF'}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="card" style={{ marginBottom: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
@@ -258,6 +296,7 @@ export default function FinancialStatements({ view, journals, accounts }) {
         {view === 'profit_loss' && <ProfitLossView journals={journals} accountMap={accountMap} range={range} />}
         {view === 'balance_sheet' && <BalanceSheetView journals={journals} accountMap={accountMap} range={range} />}
         {view === 'cash_flow' && <CashFlowView journals={journals} accountMap={accountMap} range={range} />}
+        {view === 'financial_ratios' && <RatiosView journals={journals} accountMap={accountMap} range={range} />}
       </div>
     </div>
   );

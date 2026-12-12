@@ -49,7 +49,7 @@ export function routeModule(route) {
   if (route === 'accounts') return 'accounts';
   if (route === 'journals' || route === 'virtual_journals') return 'journals';
   // Financial statements are built from the journals, so they follow the Journals right.
-  if (['trial_balance', 'cash_flow', 'profit_loss', 'balance_sheet'].includes(route)) return 'journals';
+  if (['trial_balance', 'cash_flow', 'profit_loss', 'balance_sheet', 'financial_ratios'].includes(route)) return 'journals';
   if (route === 'currencies') return 'currencies';
   if (route === 'company_settings') return 'company_settings';
   return null;
