@@ -15,9 +15,10 @@ import { QuotationsList, QuotationForm } from './components/Quotations';
 import Contacts from './components/Contacts';
 import Products from './components/Products';
 import StockIssueReceive from './components/StockIssueReceive';
-import { QuotationPrint, SalesOrderPrint } from './components/PrintDocuments';
+import { PrintPreviewModal } from './components/PrintDocuments';
 import { InvoicesList, InvoicePrint, InvoiceForm } from './components/Invoices';
 import { ReceiptsList, ReceiptPrint, ReceiptForm } from './components/Receipts';
+import { CreditDebitNotePrint } from './components/CreditDebitNotes';
 import SalesHistory from './components/SalesHistory';
 import SalesReport from './components/SalesReport';
 import SalesReceivables from './components/SalesReceivables';
@@ -39,7 +40,7 @@ import JournalForm from './components/JournalForm';
 import Dashboard from './components/Dashboard';
 import ActivityLog from './components/ActivityLog';
 import UserManual from './components/UserManual';
-import { CreditDebitNotesList, CreditDebitNoteForm, CreditDebitNotePrint, CDN_TYPES } from './components/CreditDebitNotes';
+import { CreditDebitNotesList, CreditDebitNoteForm, CDN_TYPES } from './components/CreditDebitNotes';
 
 const formatCurrency = (n) => Number(n || 0).toLocaleString('en-US', {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -1209,24 +1210,30 @@ function App() {
         );
       case 'sales_order_print':
         return (
-          <SalesOrderPrint
-            so={editingSO}
+          <PrintPreviewModal
+            isOpen={true}
+            onClose={() => setView('sales_orders')}
+            doc={editingSO}
             company={company}
+            docType="sales_order"
             formatDateTH={formatDateTH}
             formatCurrency={formatCurrency}
-            onBack={() => setView('sales_orders')}
             onPrint={() => window.print()}
+            defaultLayout={company.salesOrderLayout || 'v3'}
           />
         );
       case 'quotation_print':
         return (
-          <QuotationPrint
-            qt={editingQT}
+          <PrintPreviewModal
+            isOpen={true}
+            onClose={() => setView('quotations')}
+            doc={editingQT}
             company={company}
+            docType="quotation"
             formatDateTH={formatDateTH}
             formatCurrency={formatCurrency}
-            onBack={() => setView('quotations')}
             onPrint={() => window.print()}
+            defaultLayout={company.quotationLayout || 'v3'}
           />
         );
       case 'credit_debit_notes':
@@ -1256,12 +1263,16 @@ function App() {
         );
       case 'credit_debit_note_print':
         return (
-          <CreditDebitNotePrint
+          <PrintPreviewModal
+            isOpen={true}
+            onClose={() => setView('credit_debit_notes')}
             doc={editingCDN}
             company={company}
+            docType={editingCDN?.type === 'debit' ? 'debit_note' : 'credit_note'}
             formatDateTH={formatDateTH}
-            onBack={() => setView('credit_debit_notes')}
+            formatCurrency={formatCurrency}
             onPrint={() => window.print()}
+            defaultLayout={editingCDN?.type === 'debit' ? (company.debitNoteLayout || 'v3') : (company.creditNoteLayout || 'v3')}
           />
         );
       case 'delivery_notes':
@@ -1298,13 +1309,16 @@ function App() {
         );
       case 'delivery_note_print':
         return (
-          <DeliveryNotePrint
-            dn={editingDN}
+          <PrintPreviewModal
+            isOpen={true}
+            onClose={() => setView('delivery_notes')}
+            doc={editingDN}
             company={company}
+            docType="delivery_note"
             formatDateTH={formatDateTH}
             formatCurrency={formatCurrency}
-            onBack={() => setView('delivery_notes')}
             onPrint={() => window.print()}
+            defaultLayout={company.deliveryNoteLayout || 'v3'}
           />
         );
       case 'quotations':
@@ -1408,12 +1422,16 @@ function App() {
         );
       case 'invoice_print':
         return (
-          <InvoicePrint
-            inv={editingINV}
+          <PrintPreviewModal
+            isOpen={true}
+            onClose={() => setView('invoices')}
+            doc={editingINV}
             company={company}
+            docType="invoice"
             formatDateTH={formatDateTH}
-            onBack={() => setView('invoices')}
+            formatCurrency={formatCurrency}
             onPrint={() => window.print()}
+            defaultLayout={company.invoiceLayout || 'v3'}
           />
         );
       case 'receipts':
@@ -1447,12 +1465,16 @@ function App() {
         );
       case 'receipt_print':
         return (
-          <ReceiptPrint
-            rc={editingRC}
+          <PrintPreviewModal
+            isOpen={true}
+            onClose={() => setView('receipts')}
+            doc={editingRC}
             company={company}
+            docType="receipt"
             formatDateTH={formatDateTH}
-            onBack={() => setView('receipts')}
+            formatCurrency={formatCurrency}
             onPrint={() => window.print()}
+            defaultLayout={company.receiptLayout || 'v3'}
           />
         );
       case 'quotation_form':
@@ -2186,6 +2208,7 @@ function DeliveryNotePrint({ dn, company, formatDateTH, formatCurrency, onBack, 
       <DocCopies accent={accent}>
         <div className="doc-header">
           <div className="doc-header-left">
+            {company.logoImage && <img src={company.logoImage} alt="Company Logo" className="doc-company-logo" />}
             <div className="doc-company">{company.name_th}</div>
             <div className="doc-address">{company.address_th}</div>
             <div className="doc-tax">Tax ID: {company.taxId}</div>

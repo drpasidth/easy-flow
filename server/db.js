@@ -28,6 +28,8 @@ export const COLLECTIONS = [
   'users',
   'currencies',
   'activityLog',
+  'virtualJournalEnabled',
+  'creditDebitNotes',
 ];
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });

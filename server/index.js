@@ -55,12 +55,25 @@ const server = http.createServer(async (req, res) => {
     const name = match[1];
     if (!COLLECTIONS.includes(name)) return send(res, 404, { error: `Unknown collection: ${name}` });
 
+    // Scalar settings (e.g. a boolean toggle) are stored as a one-item collection.
+    const SCALAR_COLLECTIONS = ['virtualJournalEnabled'];
+    const isScalar = SCALAR_COLLECTIONS.includes(name);
+
     if (req.method === 'GET') {
-      return send(res, 200, loadCollection(name));
+      const result = loadCollection(name);
+      if (isScalar && result.exists) {
+        if (result.data.length === 0) return send(res, 200, { exists: false, data: null });
+        return send(res, 200, { exists: true, data: result.data[0] });
+      }
+      return send(res, 200, result);
     }
 
     if (req.method === 'PUT') {
       const text = await readBody(req);
+      if (isScalar) {
+        const value = JSON.parse(text || 'null');
+        return send(res, 200, saveCollection(name, [value]));
+      }
       const items = JSON.parse(text || '[]');
       if (!Array.isArray(items)) return send(res, 400, { error: 'Body must be a JSON array' });
       return send(res, 200, saveCollection(name, items));

@@ -321,12 +321,14 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       </div>
 
       <div className="card" style={{ marginTop: '1rem' }}>
-        <div className="card-title" style={{ marginBottom: '0.5rem' }}>Signature &amp; Company Seal</div>
+        <div className="card-title" style={{ marginBottom: '0.5rem' }}>Company Logo, Signature &amp; Company Seal</div>
         <div className="meta-line" style={{ marginBottom: '1rem' }}>
-          Printed on Purchase Orders when "Add signature" or "Add company seal" is ticked. Use a PNG with a transparent background (max 1 MB). Click Save Company after importing.
+          Used on all print documents (Quotation, Invoice, Receipt, Credit/Debit Notes, Purchase Orders, Sales Orders).
+          Use a PNG with transparent background (max 1 MB). Click Save Company after importing.
         </div>
         <div className="row-2">
           {[
+            { field: 'logoImage', label: 'Company Logo', button: 'Import Logo', alt: 'Company logo' },
             { field: 'signatureImage', label: 'Signature', button: 'Import Signature', alt: 'Signature' },
             { field: 'sealImage', label: 'Company Seal', button: 'Import Company Seal', alt: 'Company seal' },
           ].map((item) => (
@@ -458,6 +460,80 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
         </div>
         <div className="meta-line" style={{ marginTop: '0.75rem' }}>
           The accent color is used for the document title, table header and totals on printed documents.
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="card-title" style={{ marginBottom: '1rem' }}>Print Layout Preferences</div>
+        <div className="meta-line" style={{ marginBottom: '1rem' }}>
+          Choose the default print layout for each document type. Users can still switch layouts in the print preview.
+          <br />
+          <strong>Modern (v3)</strong> - FOOBAR LABS style with centered header, logo, inline totals.<br />
+          <strong>Classic (v1)</strong> - Side-by-side header with customer cards and signature blocks.
+        </div>
+        <div className="row-2">
+          <div className="col">
+            <label>Quotation Layout</label>
+            <select value={form.quotationLayout || 'v3'} onChange={(e) => set('quotationLayout', e.target.value)}>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+              <option value="v1">Classic (v1) - Side by Side</option>
+            </select>
+          </div>
+          <div className="col">
+            <label>Invoice Layout</label>
+            <select value={form.invoiceLayout || 'v3'} onChange={(e) => set('invoiceLayout', e.target.value)}>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+              <option value="v1">Classic (v1) - Side by Side</option>
+            </select>
+          </div>
+        </div>
+        <div className="row-2" style={{ marginTop: '1rem' }}>
+          <div className="col">
+            <label>Receipt Layout</label>
+            <select value={form.receiptLayout || 'v3'} onChange={(e) => set('receiptLayout', e.target.value)}>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+              <option value="v1">Classic (v1) - Side by Side</option>
+            </select>
+          </div>
+          <div className="col">
+            <label>Credit Note Layout</label>
+            <select value={form.creditNoteLayout || 'v3'} onChange={(e) => set('creditNoteLayout', e.target.value)}>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+              <option value="v1">Classic (v1) - Side by Side</option>
+            </select>
+          </div>
+        </div>
+        <div className="row-2" style={{ marginTop: '1rem' }}>
+          <div className="col">
+            <label>Debit Note Layout</label>
+            <select value={form.debitNoteLayout || 'v3'} onChange={(e) => set('debitNoteLayout', e.target.value)}>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+              <option value="v1">Classic (v1) - Side by Side</option>
+            </select>
+          </div>
+          <div className="col">
+            <label>Sales Order Layout</label>
+            <select value={form.salesOrderLayout || 'v3'} onChange={(e) => set('salesOrderLayout', e.target.value)}>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+              <option value="v1">Classic (v1) - Side by Side</option>
+            </select>
+          </div>
+        </div>
+        <div className="row-2" style={{ marginTop: '1rem' }}>
+          <div className="col">
+            <label>Purchase Order Layout</label>
+            <select value={form.purchaseOrderLayout || 'v1'} onChange={(e) => set('purchaseOrderLayout', e.target.value)}>
+              <option value="v1">Classic (v1) - Side by Side (with signature/seal options)</option>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+            </select>
+          </div>
+          <div className="col">
+            <label>Delivery Note Layout</label>
+            <select value={form.deliveryNoteLayout || 'v1'} onChange={(e) => set('deliveryNoteLayout', e.target.value)}>
+              <option value="v1">Classic (v1) - Current Style</option>
+              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
+            </select>
+          </div>
         </div>
       </div>
 

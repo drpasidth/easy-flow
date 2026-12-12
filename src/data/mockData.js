@@ -45,4 +45,16 @@ export const defaultCompany = {
   accentColor: '#7c3aed',
   showSignature: true,
   showStamp: true,
+  logoImage: '',
+  signatureImage: '',
+  sealImage: '',
+  // Print layout preferences (per document type)
+  quotationLayout: 'v3',
+  invoiceLayout: 'v3',
+  receiptLayout: 'v3',
+  creditNoteLayout: 'v3',
+  debitNoteLayout: 'v3',
+  salesOrderLayout: 'v3',
+  purchaseOrderLayout: 'v1',
+  deliveryNoteLayout: 'v3',
 };
