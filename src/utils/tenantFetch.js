@@ -1,5 +1,7 @@
 // Adds the logged-in tenant to every data request, so the server uses that tenant's own database.
 // Owner sessions (no tenantId) send no header and use the owner database.
+import { getSuperuserCreds } from './superuserAuth';
+
 const SESSION_KEY = 'easyflow.session';
 
 export function installTenantFetch() {
@@ -22,6 +24,14 @@ export function installTenantFetch() {
       const tenantId = session?.tenantId || null;
       const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
       if (tenantId && !headers.has('X-Tenant-Id')) headers.set('X-Tenant-Id', tenantId);
+      // Email settings are saved only with the superuser's credentials (see superuserAuth.js).
+      if (url === '/api/collections/companySettings' && (init.method || 'GET').toUpperCase() === 'PUT') {
+        const su = getSuperuserCreds();
+        if (su) {
+          headers.set('X-Superuser-Username', su.username);
+          headers.set('X-Superuser-Password', su.password);
+        }
+      }
       if (isAi && session?.username && !headers.has('X-Username')) headers.set('X-Username', session.username);
       init = { ...init, headers };
     }

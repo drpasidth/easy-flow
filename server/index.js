@@ -35,6 +35,23 @@ function isSuperuserLogin(username, password) {
   return owner.exists && owner.data.some((u) => u.role === 'superuser' && u.active !== false && u.username === username && u.password === password);
 }
 
+// Email parameters in companySettings. Only the superuser may change them.
+const EMAIL_KEYS = ['senderName', 'senderEmail', 'replyTo', 'ccEmail', 'smtpHost', 'smtpPort', 'smtpSecurity', 'smtpUser', 'smtpPassword'];
+// True when a save would change any email parameter. An empty smtpPassword means "keep the saved one".
+function emailFieldsChanged(next, cur) {
+  return EMAIL_KEYS.some((k) => {
+    const a = String(next[k] ?? '').trim();
+    if (k === 'smtpPassword') return a !== '' && a !== String(cur[k] ?? '');
+    return a !== String(cur[k] ?? '').trim();
+  });
+}
+// Hides the SMTP password from reads: the client only learns whether one is saved.
+function withoutSmtpPassword(item) {
+  if (!item || typeof item !== 'object') return item;
+  const { smtpPassword, ...rest } = item;
+  return { ...rest, smtpPasswordSet: Boolean(smtpPassword) };
+}
+
 // Drafts sent from phones (mobile-ocr.html) wait here until the PC user loads them into AI-OCR.
 const OCR_INBOX_PATH = new URL('../data/ocr-inbox.json', import.meta.url);
 function readInbox() {
@@ -449,6 +466,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, ...(await sendEmail(payload)) });
     }
 
+    // Checks the superuser's username and password (used before email settings are changed).
+    if (url.pathname === '/api/superuser/verify' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      if (!isSuperuserLogin(String(b.username || '').trim(), String(b.password || ''))) {
+        return send(res, 403, { error: 'Superuser username or password is incorrect.' });
+      }
+      return send(res, 200, { ok: true });
+    }
+
     // Message from the sidebar. It is always saved in the app (collection "supportMessages"),
     // then emailed to SUPPORT_EMAIL. If the email fails, the message is still kept and the reply says so.
     if (url.pathname === '/api/support-message' && req.method === 'POST') {
@@ -589,6 +615,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET') {
       const result = store.load(name);
+      if (name === 'companySettings') result.data = result.data.map(withoutSmtpPassword);
       if (isScalar && result.exists) {
         if (result.data.length === 0) return send(res, 200, { exists: false, data: null });
         return send(res, 200, { exists: true, data: result.data[0] });
@@ -604,6 +631,24 @@ const server = http.createServer(async (req, res) => {
       }
       const items = JSON.parse(text || '[]');
       if (!Array.isArray(items)) return send(res, 400, { error: 'Body must be a JSON array' });
+      if (name === 'companySettings') {
+        if (items.length !== 1) return send(res, 400, { error: 'Company settings must be a single record' });
+        const cur = store.load(name).data[0] || {};
+        const next = { ...items[0] };
+        const changed = emailFieldsChanged(next, cur);
+        // Email parameters: only the superuser (username + password sent in headers) may change them.
+        // A save without superuser credentials keeps the saved email values (so other fields still save);
+        // a save with wrong credentials is refused.
+        const suName = String(req.headers['x-superuser-username'] || '').trim();
+        const suPass = String(req.headers['x-superuser-password'] || '');
+        const superOk = changed && isSuperuserLogin(suName, suPass);
+        if (changed && !superOk && suName) return send(res, 403, { error: 'Superuser username or password is incorrect.' });
+        for (const k of EMAIL_KEYS) {
+          if (!superOk || next[k] === undefined || (k === 'smtpPassword' && next[k] === '')) next[k] = cur[k];
+        }
+        delete next.smtpPasswordSet;
+        return send(res, 200, store.save(name, [next]));
+      }
       return send(res, 200, store.save(name, items));
     }
 

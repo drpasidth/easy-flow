@@ -1523,6 +1523,7 @@ function App() {
             defaultCompany={defaultCompany}
             onSave={saveCompany}
             isSuperuser={currentUser?.role === 'superuser'}
+            superuserName={currentUser?.username || ''}
             countBudgetYearRecords={countBudgetYearRecords}
             onResetBudgetYear={resetBudgetYearData}
           />

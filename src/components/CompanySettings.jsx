@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Save, RotateCcw } from 'lucide-react';
 import { DOC_THEMES, getDocThemeColor } from '../utils/docTheme';
 import { DOC_PREFIX_TYPES, PREFIX_PATTERN, docPrefix } from '../utils/docNumbers';
+import { setSuperuserCreds } from '../utils/superuserAuth';
+
+// Email parameters: only the superuser can change these (the server enforces it too).
+const EMAIL_FIELDS = ['senderName', 'senderEmail', 'replyTo', 'ccEmail', 'smtpHost', 'smtpPort', 'smtpSecurity', 'smtpUser', 'smtpPassword'];
 
 // Company information printed on quotations, sales orders and delivery notes.
 // Saved as a one-item list in SQLite (collection "companySettings").
@@ -51,7 +55,7 @@ function activeBudgetOf(form) {
   return list.find((b) => b.key === form.activeBudgetYear) || list[0];
 }
 
-export default function CompanySettings({ company, defaultCompany, onSave, isSuperuser = false, countBudgetYearRecords, onResetBudgetYear }) {
+export default function CompanySettings({ company, defaultCompany, onSave, isSuperuser = false, superuserName = '', countBudgetYearRecords, onResetBudgetYear }) {
   const [form, setForm] = useState(company);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -147,7 +151,34 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
     reader.readAsDataURL(file);
   };
 
-  const handleSave = () => {
+  // True when this save changes an email parameter compared with the saved company settings.
+  const emailChanged = () => EMAIL_FIELDS.some((k) => {
+    if (k === 'smtpPassword') return String(form.smtpPassword || '').trim() !== '';
+    const current = k === 'smtpSecurity' ? (form[k] || 'starttls') : form[k];
+    const saved = k === 'smtpSecurity' ? (company?.[k] || 'starttls') : company?.[k];
+    return String(current ?? '').trim() !== String(saved ?? '').trim();
+  });
+
+  // Superuser only: an email change is saved after the superuser's username and password are checked.
+  // Returns true when the email parameters may be saved.
+  const confirmEmailChange = async () => {
+    if (!emailChanged()) return true;
+    if (!isSuperuser) { setError('Only the superuser can change email settings.'); return false; }
+    const username = window.prompt('Email settings change: enter the superuser username', superuserName || '');
+    if (username === null) { setError('Email settings were not changed.'); return false; }
+    const password = window.prompt('Enter the superuser password');
+    if (password === null) { setError('Email settings were not changed.'); return false; }
+    const res = await fetch('/api/superuser/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: username.trim(), password }),
+    });
+    if (!res.ok) { setError('Superuser username or password is incorrect. Email settings were not changed.'); return false; }
+    setSuperuserCreds({ username: username.trim(), password });
+    return true;
+  };
+
+  const handleSave = async () => {
     if (!String(form.name_th || '').trim()) return setError('กรุณากรอกชื่อบริษัท (ภาษาไทย)');
     if (form.taxId && !TAX_ID_PATTERN.test(String(form.taxId).trim())) return setError('เลขประจำตัวผู้เสียภาษีต้องมี 13 หลัก');
     const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -180,6 +211,7 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
     if (form.vatRate === '' || Number.isNaN(vat) || vat < 0) return setError('อัตราภาษีมูลค่าเพิ่มต้องเป็นตัวเลข');
 
     setError('');
+    const emailOk = await confirmEmailChange();
     onSave({
       ...form,
       name_th: form.name_th.trim(),
@@ -207,8 +239,10 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       activeBudgetYear: activeBudget.key,
       budgetYear: activeBudget.year,
       budgetYearStartMonth: String(Number(activeBudget.startMonth)),
+      // Email change not confirmed: keep the saved email parameters.
+      ...(emailOk ? {} : Object.fromEntries(EMAIL_FIELDS.map((k) => [k, company?.[k]]))),
     });
-    setMessage('บันทึกข้อมูลบริษัทแล้ว');
+    setMessage(emailOk ? 'บันทึกข้อมูลบริษัทแล้ว' : 'บันทึกข้อมูลบริษัทแล้ว (การตั้งค่าอีเมลไม่ได้เปลี่ยน)');
   };
 
   const handleReset = () => {
@@ -276,7 +310,9 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
         <div className="card-title" style={{ marginBottom: '0.5rem' }}>Email Settings</div>
         <div className="meta-line" style={{ marginBottom: '1rem' }}>
           Used when sending Purchase Orders and Quotations to customers and vendors.
+          {!isSuperuser && <div style={{ color: '#b45309', marginTop: 4 }}>Only the superuser can change these email settings.</div>}
         </div>
+        <fieldset disabled={!isSuperuser} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
         <div className="row-2">
           <div className="col">
             <label>Sender Name</label>
@@ -326,9 +362,10 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
         <div className="row-2" style={{ marginTop: '1rem' }}>
           <div className="col">
             <label>SMTP Password / App Password</label>
-            <input type="password" autoComplete="new-password" value={form.smtpPassword || ''} onChange={(e) => set('smtpPassword', e.target.value)} />
+            <input type="password" autoComplete="new-password" placeholder={form.smtpPasswordSet ? 'Saved - leave blank to keep' : ''} value={form.smtpPassword || ''} onChange={(e) => set('smtpPassword', e.target.value)} />
           </div>
         </div>
+        </fieldset>
 
         <div className="card-title" style={{ margin: '1.25rem 0 0.75rem' }}>Message Defaults</div>
         <div className="row-2">
