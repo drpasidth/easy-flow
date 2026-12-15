@@ -1,13 +1,308 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Easy-Flow Accounting - Sales</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Easy Flow · Simple Accounting & Sales</title>
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --card: #ffffff;
+    --ink: #2d3340;
+    --muted: #6b7280;
+    --line: #ebe8e1;
+    --accent: #5b8f7b;
+    --accent-soft: #e6f0ec;
+    --warm: #f6efe4;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, "Noto Sans Thai", sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.6;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(251, 250, 247, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+  .logo { font-weight: 700; font-size: 1.15rem; color: var(--accent); }
+  .nav-links { display: flex; gap: 24px; font-size: 0.95rem; color: var(--muted); }
+  .nav-links a:hover { color: var(--ink); }
+  .nav-right { display: flex; align-items: center; gap: 12px; }
+
+  .lang-switch {
+    display: inline-flex; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--card); overflow: hidden;
+  }
+  .lang-switch button {
+    border: 0; background: transparent; padding: 6px 14px; cursor: pointer;
+    font: inherit; font-size: 0.85rem; color: var(--muted);
+  }
+  .lang-switch button.active { background: var(--accent); color: #fff; font-weight: 600; }
+
+  .btn {
+    display: inline-block; padding: 11px 22px; border-radius: 999px;
+    background: var(--accent); color: #fff; font-weight: 600; font-size: 0.95rem;
+    transition: opacity .2s;
+  }
+  .btn:hover { opacity: .9; }
+  .btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+  .hero { padding: 90px 0 70px; text-align: center; }
+  .pill {
+    display: inline-block; padding: 6px 14px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-size: 0.85rem; font-weight: 600;
+  }
+  .hero h1 { font-size: 2.9rem; line-height: 1.2; margin: 22px auto 18px; max-width: 760px; }
+  .hero p.lead { font-size: 1.15rem; color: var(--muted); max-width: 600px; margin: 0 auto 34px; }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  section { padding: 70px 0; }
+  section.alt { background: var(--warm); }
+  .section-head { text-align: center; margin-bottom: 44px; }
+  .section-head h2 { font-size: 2rem; margin-bottom: 10px; }
+  .section-head p { color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 26px;
+  }
+  .icon {
+    width: 46px; height: 46px; border-radius: 12px;
+    background: var(--accent-soft); display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; margin-bottom: 16px;
+  }
+  .card h3 { font-size: 1.05rem; margin-bottom: 8px; }
+  .card p { color: var(--muted); font-size: 0.95rem; }
+  .card ul { list-style: none; color: var(--muted); font-size: 0.93rem; }
+  .card li { padding: 4px 0 4px 20px; position: relative; }
+  .card li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; text-align: center; }
+  .step-num {
+    width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 14px;
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 1.2rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step h3 { margin-bottom: 6px; }
+  .step p { color: var(--muted); font-size: 0.95rem; }
+
+  .cta {
+    text-align: center; background: var(--accent-soft); border-radius: 24px; padding: 56px 24px;
+  }
+  .cta h2 { font-size: 1.9rem; margin-bottom: 10px; }
+  .cta p { color: var(--muted); margin-bottom: 26px; }
+  .contact-info { margin-top: 28px; color: var(--ink); font-size: 0.95rem; }
+  .contact-info p { margin: 4px 0; color: var(--muted); }
+  .contact-info strong { color: var(--ink); }
+  .contact-info a { color: var(--accent); font-weight: 600; }
+
+  footer {
+    padding: 30px 0; text-align: center; color: var(--muted);
+    font-size: 0.9rem; border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 720px) {
+    .nav-links { display: none; }
+    .hero h1 { font-size: 2.2rem; }
+    .section-head h2 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="logo">Easy Flow - Easy Life</div>
+    <div class="nav-links">
+      <a href="#features" data-th="ฟีเจอร์">Features</a>
+      <a href="#how" data-th="วิธีใช้งาน">How it works</a>
+      <a href="#contact" data-th="ติดต่อเรา">Contact</a>
+    </div>
+    <div class="nav-right">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" data-lang="en" class="active">EN</button>
+        <button type="button" data-lang="th">ไทย</button>
+      </div>
+      <a class="btn" href="/app.html" data-th="เปิดแอป">Open app</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="pill" data-th="บัญชีง่ายๆ สำหรับธุรกิจขนาดเล็ก">Simple accounting for small businesses</span>
+    <h1 data-th="บัญชี ยอดขาย และสต็อก ครบในที่เดียวที่ใช้ง่าย">Your books, sales and stock, in one easy place</h1>
+    <p class="lead" data-th="Easy Flow ช่วยคุณบันทึกเงิน ออกใบแจ้งหนี้ ติดตามสินค้า และดูผลการดำเนินงานของธุรกิจ โดยไม่ต้องตั้งค่ายุ่งยาก">Easy Flow helps you record money, send invoices, track products and see how your business is doing. No complicated setup.</p>
+    <div class="actions">
+      <a class="btn" href="/app.html" data-th="เปิด Easy Flow">Open Easy Flow</a>
+      <a class="btn" href="/signup.html" data-th="สมัครใช้งานฟรี">Apply for Free Trial</a>
+      <a class="btn btn-ghost" href="#features" data-th="ดูฟีเจอร์">See features</a>
+    </div>
+  </div>
+</header>
+
+<section id="features" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 data-th="ทุกอย่างที่คุณต้องการ">Everything you need</h2>
+      <p data-th="เครื่องมือง่ายๆ จัดกลุ่มตามงานที่ทำทุกวัน">Simple tools grouped by what you do every day.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="icon">📊</div>
+        <h3 data-th="แดชบอร์ด">Dashboard</h3>
+        <p data-th="ดูตัวเลขหลัก ยอดขาย และกิจกรรมล่าสุดในหน้าเดียว">See your main numbers, sales and recent activity on one screen.</p>
+      </div>
+      <div class="card">
+        <div class="icon">📒</div>
+        <h3 data-th="บัญชี">Accounting</h3>
+        <ul>
+          <li data-th="บันทึกรายการบัญชี">Journal entries</li>
+          <li data-th="ผังบัญชี">Chart of accounts</li>
+          <li data-th="งบการเงิน">Financial statements</li>
+          <li data-th="นำเข้าจาก Excel หรือ CSV ได้ง่าย">Easy import from Excel or CSV</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon">🧾</div>
+        <h3 data-th="การขาย">Sales</h3>
+        <ul>
+          <li data-th="ใบเสนอราคาและใบแจ้งหนี้">Quotations and invoices</li>
+          <li data-th="ใบเสร็จรับเงิน">Receipts</li>
+          <li data-th="ใบลดหนี้และใบเพิ่มหนี้">Credit and debit notes</li>
+          <li data-th="ประวัติการขายและลูกหนี้">Sales history and receivables</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon">🛒</div>
+        <h3 data-th="การซื้อ">Purchases</h3>
+        <ul>
+          <li data-th="ใบสั่งซื้อ">Purchase orders</li>
+          <li data-th="บิลจากผู้ขาย">Supplier bills</li>
+          <li data-th="เจ้าหนี้การค้า">Accounts payable</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon">📦</div>
+        <h3 data-th="สินค้าและสต็อก">Products &amp; Stock</h3>
+        <p data-th="จัดการรายการสินค้า หมวดหมู่ และจำนวนคงเหลือให้เป็นปัจจุบัน เบิกและรับสินค้าได้ง่าย">Keep product lists, categories and stock levels up to date. Issue and receive items with ease.</p>
+      </div>
+      <div class="card">
+        <div class="icon">👥</div>
+        <h3 data-th="ลูกค้าและคู่ค้า">Contacts</h3>
+        <p data-th="เก็บลูกค้าและผู้ขายไว้ในรายการเดียว พร้อมเลขผู้เสียภาษีและที่อยู่">Keep customers and suppliers in one list, with tax IDs, addresses and contact details.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🖨️</div>
+        <h3 data-th="พิมพ์เอกสาร">Print Documents</h3>
+        <p data-th="พิมพ์และส่งอีเมลเอกสารที่สวยงาม พร้อมโลโก้และสีของบริษัท">Print and email clean, professional documents with your company logo and colors.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🤖</div>
+        <h3 data-th="ผู้ช่วย AI">AI Helpers</h3>
+        <p data-th="อ่านใบเสร็จและใบแจ้งหนี้อัตโนมัติ และถามคำถามบัญชีกับผู้ช่วย AI">Read receipts and invoices automatically, and ask the AI assistant your accounting questions.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔒</div>
+        <h3 data-th="ปลอดภัยและเป็นส่วนตัว">Safe &amp; Private</h3>
+        <ul>
+          <li data-th="เข้าสู่ระบบแยกตามผู้ใช้">Login for each user</li>
+          <li data-th="กำหนดสิทธิ์และบทบาทผู้ใช้">User roles and access</li>
+          <li data-th="บันทึกกิจกรรม">Activity log</li>
+          <li data-th="ข้อมูลอยู่บนเครื่องของคุณ">Your data stays on your computer</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon">🎨</div>
+        <h3 data-th="ธีมและภาษา">Themes &amp; Languages</h3>
+        <p data-th="เลือกรูปแบบที่คุณชอบ และใช้งานได้ทั้งภาษาไทยและอังกฤษ">Pick a look you like and use the app in Thai or English.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 data-th="วิธีใช้งาน">How it works</h2>
+      <p data-th="ทำตาม 3 ขั้นตอนง่ายๆ เพื่อเริ่มต้น">Three easy steps to get going.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h3 data-th="ตั้งค่าบริษัท">Set up your company</h3>
+        <p data-th="เพิ่มข้อมูลบริษัท โลโก้ อัตราภาษีมูลค่าเพิ่ม และผังบัญชี">Add your company details, logo, VAT rate and chart of accounts.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h3 data-th="บันทึกงานของคุณ">Record your work</h3>
+        <p data-th="สร้างใบแจ้งหนี้ รายการซื้อ และการชำระเงิน ระบบบันทึกบัญชีให้อัตโนมัติ">Create invoices, purchases and payments. Entries are recorded for you.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h3 data-th="ตรวจสอบผลลัพธ์">Check your results</h3>
+        <p data-th="เปิดแดชบอร์ดและงบการเงินเพื่อดูผลการดำเนินงานของธุรกิจ">Open the dashboard and financial statements to see how your business is doing.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="alt">
+  <div class="wrap">
+    <div class="cta">
+      <h2 data-th="พร้อมทำบัญชีให้ง่ายแล้วหรือยัง?">Ready to make accounting easy?</h2>
+      <p data-th="เปิด Easy Flow แล้วเริ่มใบแจ้งหนี้ใบแรกของคุณวันนี้">Open Easy Flow and start with your first invoice today.</p>
+      <a class="btn" href="/app.html" data-th="เปิด Easy Flow">Open Easy Flow</a>
+      <div class="contact-info">
+        <p><strong data-th="ติดต่อ: PS Evolution Ltd.">Contact: PS Evolution Ltd.</strong></p>
+        <p><span data-th="มือถือ:">Mobile:</span> <a href="tel:+66922648640">+66 092 264 8640</a></p>
+        <p><span data-th="อีเมล:">Email:</span> <a href="mailto:psevolutionth@gmail.com">psevolutionth@gmail.com</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap" data-th="ลิขสิทธิ์ © PS Evolution 2027 : psevolutionth@gmail.com">Copy Right @ PS Evolution 2027 : psevolutionth@gmail.com</div>
+</footer>
+
+<script>
+  // Language switch (EN / ไทย). English is the default; the choice is remembered.
+  (function () {
+    var KEY = 'easyflow-landing-lang';
+    var items = document.querySelectorAll('[data-th]');
+    // Keep the English text so we can switch back.
+    items.forEach(function (el) { el.setAttribute('data-en', el.innerHTML); });
+
+    function setLang(lang) {
+      items.forEach(function (el) {
+        el.innerHTML = lang === 'th' ? el.getAttribute('data-th') : el.getAttribute('data-en');
+      });
+      document.documentElement.lang = lang;
+      document.querySelectorAll('.lang-switch button').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+      });
+      try { localStorage.setItem(KEY, lang); } catch (e) {}
+    }
+
+    document.querySelectorAll('.lang-switch button').forEach(function (b) {
+      b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
+    });
+
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved === 'th') setLang('th');
+  })();
+</script>
+
+</body>
 </html>

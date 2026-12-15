@@ -3,7 +3,12 @@ dist/
 data/*.db
 data/*.db-shm
 data/*.db-wal
-data/documents/
+data/media/
+data/tenants/
+data/*.db*
+data/*backup*
+docs/~$*
+.probe/
 server.log
 .env
 .DS_Store

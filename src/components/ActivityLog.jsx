@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { recordActivities } from '../utils/activityLog';
 
 const ACTION_LABELS = {
   login: 'Login',
@@ -38,6 +39,8 @@ export default function ActivityLog() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
 
   const load = () => {
     setError('');
@@ -52,6 +55,52 @@ export default function ActivityLog() {
   };
 
   useEffect(() => { load(); }, []);
+
+  const visibleIds = (list) => list.slice(0, SHOW_LIMIT).map((r) => r.id);
+
+  const toggleOne = (id) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  // Clicking the header box selects every visible row, or clears the selection if they are all selected.
+  const toggleAll = () => {
+    const ids = visibleIds(filtered);
+    const allSelected = ids.length > 0 && ids.every((id) => selected.has(id));
+    setSelected(allSelected ? new Set() : new Set(ids));
+  };
+
+  // Re-reads the log before saving so entries added since the page loaded are kept.
+  const deleteSelected = async () => {
+    const ids = new Set(selected);
+    if (!ids.size) return;
+    if (!window.confirm(`Delete ${ids.size} selected activity log entr${ids.size === 1 ? 'y' : 'ies'}? This cannot be undone.`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/collections/activityLog');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const cur = await res.json();
+      const list = cur.exists && Array.isArray(cur.data) ? cur.data : [];
+      const next = list.filter((r) => !ids.has(r.id));
+      const put = await fetch('/api/collections/activityLog', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      if (!put.ok) throw new Error(`HTTP ${put.status}`);
+      setRows(next);
+      setSelected(new Set());
+      recordActivities([{ action: 'delete', module: 'Activity Log', ref: '', detail: `${list.length - next.length} entries deleted` }]);
+    } catch (err) {
+      setError(`ลบ Activity Log ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     if (!rows) return [];
@@ -94,6 +143,14 @@ export default function ActivityLog() {
             style={{ flex: 1, minWidth: 240 }}
           />
           <button className="btn btn-outline btn-sm" onClick={load}>Refresh</button>
+          <button
+            className="btn btn-sm"
+            style={{ background: '#b91c1c', color: '#fff' }}
+            disabled={busy || selected.size === 0}
+            onClick={deleteSelected}
+          >
+            Delete selected ({selected.size})
+          </button>
           <span className="text-muted" style={{ fontSize: 13 }}>
             {rows ? `${filtered.length} รายการ` : ''}
           </span>
@@ -108,6 +165,14 @@ export default function ActivityLog() {
           <table className="table">
             <thead>
               <tr>
+                <th style={{ width: 32 }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible"
+                    checked={filtered.length > 0 && visibleIds(filtered).every((id) => selected.has(id))}
+                    onChange={toggleAll}
+                  />
+                </th>
                 <th>Time</th>
                 <th>User</th>
                 <th>Action</th>
@@ -118,10 +183,18 @@ export default function ActivityLog() {
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={6} style={{ textAlign: 'center', color: '#94a3b8' }}>ไม่มีรายการ</td></tr>
+                <tr><td colSpan={7} style={{ textAlign: 'center', color: '#94a3b8' }}>ไม่มีรายการ</td></tr>
               )}
               {filtered.slice(0, SHOW_LIMIT).map((r) => (
-                <tr key={r.id}>
+                <tr key={r.id} style={selected.has(r.id) ? { background: '#fef2f2' } : undefined}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label="Select entry"
+                      checked={selected.has(r.id)}
+                      onChange={() => toggleOne(r.id)}
+                    />
+                  </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{formatTime(r.at)}</td>
                   <td>{r.displayName || r.username || '—'}</td>
                   <td>

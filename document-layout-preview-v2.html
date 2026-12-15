@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Layout v2 - Form Style - Easy Flow</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --primary: #1a1a2e;
+      --primary-dark: #16213e;
+      --accent: #e94560;
+      --accent-light: #f8d7da;
+      --secondary: #333;
+      --muted: #666;
+      --border: #ddd;
+      --light-bg: #f8f9fa;
+      --white: #ffffff;
+      --success: #28a745;
+      --warning: #ffc107;
+      --danger: #dc3545;
+      --info: #17a2b8;
+    }
+
+    body {
+      font-family: 'Sarabun', 'Kanit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: var(--secondary);
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap');
+
+    .preview-container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .preview-header {
+      text-align: center;
+      margin-bottom: 30px;
+      padding: 20px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(26, 26, 46, 0.3);
+    }
+
+    .preview-header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .preview-header p {
+      opacity: 0.9;
+      font-size: 16px;
+    }
+
+    .document-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      background: var(--white);
+      padding: 8px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .doc-tab {
+      padding: 10px 20px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 500;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .doc-tab:hover {
+      background: var(--light-bg);
+      color: var(--primary);
+    }
+
+    .doc-tab.active {
+      background: var(--primary);
+      color: white;
+      box-shadow: 0 2px 8px rgba(26, 26, 46, 0.3);
+    }
+
+    .document-preview {
+      background: var(--white);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 600px;
+    }
+
+    .print-toolbar {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      padding: 16px;
+      background: #f8f9fa;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 14px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .btn-outline {
+      background: var(--white);
+      border-color: var(--border);
+      color: var(--secondary);
+    }
+
+    .btn-outline:hover {
+      background: var(--light-bg);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #218838;
+    }
+
+    /* Document Layout v2 - Form Style */
+    .document-v2 {
+      padding: 40px;
+      max-width: 800px;
+      margin: 0 auto;
+      font-family: 'Sarabun', sans-serif;
+    }
+
+    /* ===== COMPANY HEADER ===== */
+    .v2-company-header {
+      text-align: center;
+      margin-bottom: 30px;
+      padding-bottom: 20px;
+      border-bottom: 3px double var(--primary);
+    }
+
+    .v2-company-name {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: -1px;
+      margin-bottom: 8px;
+      font-family: 'Kanit', sans-serif;
+    }
+
+    .v2-company-tagline {
+      font-size: 14px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-weight: 400;
+      margin-bottom: 16px;
+    }
+
+    .v2-company-address {
+      font-size: 14px;
+      color: var(--secondary);
+      line-height: 1.8;
+      margin-bottom: 4px;
+    }
+
+    .v2-company-phone {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* ===== DOCUMENT TITLE ===== */
+    .v2-doc-title {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .v2-doc-title-main {
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+      font-family: 'Kanit', sans-serif;
+    }
+
+    .v2-doc-title-en {
+      font-size: 16px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      font-weight: 500;
+    }
+
+    /* ===== MAIN CONTENT GRID ===== */
+    .v2-main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-bottom: 30px;
+    }
+
+    /* Left Panel - Document Details */
+    .v2-left-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .v2-panel {
+      background: var(--light-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .v2-panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .v2-panel-title::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+    }
+
+    .v2-field-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 12px 16px;
+    }
+
+    .v2-field {
+      display: contents;
+    }
+
+    .v2-field-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .v2-field-value {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--secondary);
+      padding: 6px 10px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+    }
+
+    .v2-field-value.empty {
+      color: var(--border);
+      font-style: italic;
+    }
+
+    /* Right Panel - Contact/Client Info */
+    .v2-right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ===== CONTACT FORM SECTION ===== */
+    .v2-contact-form {
+      background: var(--light-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .v2-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .v2-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .v2-form-group.full-width {
+      grid-column: span 2;
+    }
+
+    .v2-form-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .v2-form-input {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+      background: var(--white);
+      color: var(--secondary);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .v2-form-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26, 26, 46, 0.1);
+    }
+
+    .v2-form-input::placeholder {
+      color: #ccc;
+    }
+
+    .v2-form-input.filled {
+      background: #fff;
+    }
+
+    /* ===== ITEMS TABLE ===== */
+    .v2-items-section {
+      margin-bottom: 20px;
+    }
+
+    .v2-table-wrapper {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--white);
+    }
+
+    .v2-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .v2-table thead {
+      background: var(--primary);
+      color: white;
+    }
+
+    .v2-table th {
+      padding: 14px 12px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .v2-table th:nth-child(1) { width: 5%; }
+    .v2-table th:nth-child(2) { width: 45%; }
+    .v2-table th:nth-child(3) { width: 10%; text-align: center; }
+    .v2-table th:nth-child(4) { width: 18%; text-align: right; }
+    .v2-table th:nth-child(5) { width: 18%; text-align: right; }
+
+    .v2-table td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .v2-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .v2-table tbody tr:nth-child(even) {
+      background: #fafafa;
+    }
+
+    .v2-table .text-center { text-align: center; }
+    .v2-table .text-end { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+    .v2-table .item-name { font-weight: 500; color: var(--secondary); }
+    .v2-table .item-code { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* ===== TOTALS SECTION ===== */
+    .v2-totals-section {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 30px;
+    }
+
+    .v2-totals-card {
+      width: 320px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .v2-total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      font-size: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .v2-total-row:last-child {
+      border-bottom: none;
+    }
+
+    .v2-total-row.subtotal { font-weight: 500; }
+    .v2-total-row.discount { color: var(--danger); }
+    .v2-total-row.total {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+      padding-top: 16px;
+      margin-top: 8px;
+      border-top: 2px solid var(--primary);
+      border-bottom: none;
+    }
+
+    .v2-total-label { font-weight: 500; }
+    .v2-total-value { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 100px; text-align: right; }
+
+    /* ===== AMOUNT IN WORDS ===== */
+    .v2-amount-words {
+      background: var(--light-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 30px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--primary);
+      line-height: 1.6;
+    }
+
+    .v2-amount-words-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    /* ===== TERMS & NOTES ===== */
+    .v2-bottom-sections {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .v2-section-card {
+      background: var(--light-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .v2-section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .v2-section-title::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+    }
+
+    .v2-section-content {
+      font-size: 13px;
+      color: var(--secondary);
+      line-height: 1.8;
+    }
+
+    .v2-section-content ol {
+      margin-left: 20px;
+      padding-left: 0;
+    }
+
+    .v2-section-content li {
+      margin-bottom: 8px;
+    }
+
+    .v2-section-content p {
+      margin-bottom: 8px;
+    }
+
+    /* ===== FOOTER CONTACT ===== */
+    .v2-footer-contact {
+      text-align: center;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .v2-footer-contact p {
+      margin-bottom: 4px;
+    }
+
+    .v2-footer-contact strong {
+      color: var(--secondary);
+    }
+
+    /* ===== VARIANTS ===== */
+    /* Quotation - Green */
+    .doc-v2-quotation .v2-doc-title-main { color: #16a34a; }
+    .doc-v2-quotation .v2-company-header { border-bottom-color: #16a34a; }
+    .doc-v2-quotation .v2-panel-title { color: #16a34a; }
+    .doc-v2-quotation .v2-panel-title::before { background: #16a34a; }
+    .doc-v2-quotation .v2-section-title { color: #16a34a; }
+    .doc-v2-quotation .v2-section-title::before { background: #16a34a; }
+    .doc-v2-quotation .v2-table thead { background: #166534; }
+    .doc-v2-quotation .v2-total-row.total { border-top-color: #16a34a; color: #166534; }
+    .doc-v2-quotation .v2-amount-words { color: #16a34a; border-color: #bbf7d0; background: #f0fdf4; }
+    .doc-v2-quotation .v2-amount-words-label { color: #16a34a; }
+
+    /* Invoice - Blue */
+    .doc-v2-invoice .v2-doc-title-main { color: #2563eb; }
+    .doc-v2-invoice .v2-company-header { border-bottom-color: #2563eb; }
+    .doc-v2-invoice .v2-panel-title { color: #2563eb; }
+    .doc-v2-invoice .v2-panel-title::before { background: #2563eb; }
+    .doc-v2-invoice .v2-section-title { color: #2563eb; }
+    .doc-v2-invoice .v2-section-title::before { background: #2563eb; }
+    .doc-v2-invoice .v2-table thead { background: #1e40af; }
+    .doc-v2-invoice .v2-total-row.total { border-top-color: #2563eb; color: #1e40af; }
+    .doc-v2-invoice .v2-amount-words { color: #2563eb; border-color: #bfdbfe; background: #eff6ff; }
+    .doc-v2-invoice .v2-amount-words-label { color: #2563eb; }
+
+    /* Receipt - Orange */
+    .doc-v2-receipt .v2-doc-title-main { color: #ea580c; }
+    .doc-v2-receipt .v2-company-header { border-bottom-color: #ea580c; }
+    .doc-v2-receipt .v2-panel-title { color: #ea580c; }
+    .doc-v2-receipt .v2-panel-title::before { background: #ea580c; }
+    .doc-v2-receipt .v2-section-title { color: #ea580c; }
+    .doc-v2-receipt .v2-section-title::before { background: #ea580c; }
+    .doc-v2-receipt .v2-table thead { background: #c2410c; }
+    .doc-v2-receipt .v2-total-row.total { border-top-color: #ea580c; color: #c2410c; }
+    .doc-v2-receipt .v2-amount-words { color: #ea580c; border-color: #fed7aa; background: #fff7ed; }
+    .doc-v2-receipt .v2-amount-words-label { color: #ea580c; }
+
+    /* Credit Note - Red */
+    .doc-v2-credit .v2-doc-title-main { color: #dc2626; }
+    .doc-v2-credit .v2-company-header { border-bottom-color: #dc2626; }
+    .doc-v2-credit .v2-panel-title { color: #dc2626; }
+    .doc-v2-credit .v2-panel-title::before { background: #dc2626; }
+    .doc-v2-credit .v2-section-title { color: #dc2626; }
+    .doc-v2-credit .v2-section-title::before { background: #dc2626; }
+    .doc-v2-credit .v2-table thead { background: #b91c1c; }
+    .doc-v2-credit .v2-total-row.total { border-top-color: #dc2626; color: #b91c1c; }
+    .doc-v2-credit .v2-amount-words { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
+    .doc-v2-credit .v2-amount-words-label { color: #dc2626; }
+
+    /* Debit Note - Purple */
+    .doc-v2-debit .v2-doc-title-main { color: #9333ea; }
+    .doc-v2-debit .v2-company-header { border-bottom-color: #9333ea; }
+    .doc-v2-debit .v2-panel-title { color: #9333ea; }
+    .doc-v2-debit .v2-panel-title::before { background: #9333ea; }
+    .doc-v2-debit .v2-section-title { color: #9333ea; }
+    .doc-v2-debit .v2-section-title::before { background: #9333ea; }
+    .doc-v2-debit .v2-table thead { background: #7e22ce; }
+    .doc-v2-debit .v2-total-row.total { border-top-color: #9333ea; color: #7e22ce; }
+    .doc-v2-debit .v2-amount-words { color: #9333ea; border-color: #e9d5ff; background: #faf5ff; }
+    .doc-v2-debit .v2-amount-words-label { color: #9333ea; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .document-v2 { padding: 20px; }
+      .v2-main-grid { grid-template-columns: 1fr; gap: 20px; }
+      .v2-bottom-sections { grid-template-columns: 1fr; }
+      .v2-form-grid { grid-template-columns: 1fr; }
+      .v2-form-group.full-width { grid-column: span 1; }
+      .v2-field-grid { grid-template-columns: 120px 1fr; }
+      .v2-totals-card { width: 100%; }
+    }
+
+    @media print {
+      body { background: white; padding: 0; }
+      .preview-header, .document-tabs, .print-toolbar { display: none !important; }
+      .document-preview { box-shadow: none; border-radius: 0; }
+      .document-v2 { padding: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-container">
+    <div class="preview-header">
+      <h1>📋 Document Layout v2 - Form Style</h1>
+      <p>Based on the FOOBAR LABS reference design</p>
+    </div>
+
+    <div class="document-tabs" role="tablist">
+      <button class="doc-tab active" role="tab" data-doc="quotation" onclick="switchDoc('quotation')">📋 Quotation</button>
+      <button class="doc-tab" role="tab" data-doc="invoice" onclick="switchDoc('invoice')">🧾 Invoice</button>
+      <button class="doc-tab" role="tab" data-doc="receipt" onclick="switchDoc('receipt')">💰 Receipt</button>
+      <button class="doc-tab" role="tab" data-doc="credit" onclick="switchDoc('credit')">📉 Credit Note</button>
+      <button class="doc-tab" role="tab" data-doc="debit" onclick="switchDoc('debit')">📈 Debit Note</button>
+    </div>
+
+    <div class="document-preview">
+      <div class="print-toolbar no-print">
+        <button class="btn btn-outline" onclick="goBack()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
+          </svg>
+          Back
+        </button>
+        <button class="btn btn-success" onclick="printDoc()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          Print Document
+        </button>
+      </div>
+
+      <!-- QUOTATION -->
+      <div class="document-v2 doc-v2-quotation" id="doc-v2-quotation" style="display: block;">
+        <!-- Company Header -->
+        <div class="v2-company-header">
+          <div class="v2-company-name">EASY FLOW</div>
+          <div class="v2-company-tagline">Accounting & Business Solutions</div>
+          <div class="v2-company-address">99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</div>
+          <div class="v2-company-phone">โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+        </div>
+
+        <!-- Document Title -->
+        <div class="v2-doc-title">
+          <div class="v2-doc-title-main">ใบเสนอราคา</div>
+          <div class="v2-doc-title-en">Quotation</div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="v2-main-grid">
+          <!-- Left Panel: Document Details -->
+          <div class="v2-left-panel">
+            <div class="v2-panel">
+              <div class="v2-panel-title">รายละเอียดเอกสาร</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">เลขที่เอกสาร</span>
+                <span class="v2-field-value">QT-2026-00123</span>
+                <span class="v2-field-label">วันที่เอกสาร</span>
+                <span class="v2-field-value">15 ธันวาคม 2569</span>
+                <span class="v2-field-label">ใช้ได้ถึง</span>
+                <span class="v2-field-value">31 ธันวาคม 2569</span>
+                <span class="v2-field-label">สถานะ</span>
+                <span class="v2-field-value" style="color: #16a34a; font-weight: 600;">ร่าง (Draft)</span>
+                <span class="v2-field-label">ชื่อโครงการ</span>
+                <span class="v2-field-value">โครงการปรับปรุงระบบ IT</span>
+                <span class="v2-field-label">พนักงานขาย</span>
+                <span class="v2-field-value">สมชาย ใจดี</span>
+              </div>
+            </div>
+
+            <div class="v2-panel">
+              <div class="v2-panel-title">ลูกค้า</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">ชื่อลูกค้า</span>
+                <span class="v2-field-value">บริษัท เอบีซี จำกัด (มหาชน)</span>
+                <span class="v2-field-label">เลขประจำตัวภาษี</span>
+                <span class="v2-field-value">0107547000987</span>
+                <span class="v2-field-label">ที่อยู่</span>
+                <span class="v2-field-value" style="min-height: 60px; align-items: flex-start;">123 ถนนรัชดาภิเษก แขวงดินแดง เขตดินแดง กรุงเทพมหานคร 10400</span>
+                <span class="v2-field-label">ผู้ติดต่อ</span>
+                <span class="v2-field-value">คุณสมหญิง สายใจ</span>
+                <span class="v2-field-label">โทรศัพท์</span>
+                <span class="v2-field-value">02-987-6543</span>
+                <span class="v2-field-label">อีเมล</span>
+                <span class="v2-field-value">procurement@abc.co.th</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Panel: Contact Form Style Fields -->
+          <div class="v2-right-panel">
+            <div class="v2-contact-form">
+              <div class="v2-panel-title" style="margin-top: 0;">ข้อมูลเพิ่มเติม / Additional Information</div>
+              <div class="v2-form-grid">
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ชื่อโครงการ / Project Name</label>
+                  <input type="text" class="v2-form-input filled" value="โครงการปรับปรุงระบบ IT" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">รหัสโครงการ / Project Code</label>
+                  <input type="text" class="v2-form-input filled" value="PRJ-IT-2026-001" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">เงื่อนไขชำระเงิน / Payment Terms</label>
+                  <input type="text" class="v2-form-input filled" value="Net 30 วัน" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">สกุลเงิน / Currency</label>
+                  <input type="text" class="v2-form-input filled" value="THB (บาทไทย)" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ประเภท VAT / VAT Type</label>
+                  <input type="text" class="v2-form-input filled" value="แยกนอก (Exclusive) 7%" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ส่วนลด / Discount</label>
+                  <input type="text" class="v2-form-input filled" value="5% (ตามสัญญา)" readonly>
+                </div>
+                <div class="v2-form-group full-width">
+                  <label class="v2-form-label">หมายเหตุ / Remarks</label>
+                  <input type="text" class="v2-form-input filled" value="ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม 7% | ใบเสนอราคานี้มีอายุ 30 วัน" readonly>
+                </div>
+                <div class="v2-form-group full-width">
+                  <label class="v2-form-label">ที่อยู่จัดส่ง / Shipping Address</label>
+                  <input type="text" class="v2-form-input filled" value="123 ถนนรัชดาภิเษก แขวงดินแดง เขตดินแดง กรุงเทพมหานคร 10400" readonly>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Items Table -->
+        <div class="v2-items-section">
+          <div class="v2-table-wrapper">
+            <table class="v2-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Item Description</th>
+                  <th class="text-center">Qty</th>
+                  <th class="text-end">Unit Price</th>
+                  <th class="text-end">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td>
+                    <div class="item-name">ซอฟต์แวร์จัดการบัญชี Easy Flow Pro</div>
+                    <div class="item-code">รหัส: EF-PRO-001 | หมวด: Software License</div>
+                  </td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">45,000.00</td>
+                  <td class="text-end">45,000.00</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td>
+                    <div class="item-name">บริการติดตั้งและฝึกอบรมพนักงาน (2 วัน)</div>
+                    <div class="item-code">รหัส: SV-INSTALL-01 | หมวด: Professional Services</div>
+                  </td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">15,000.00</td>
+                  <td class="text-end">15,000.00</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td>
+                    <div class="item-name">สัญญาบำรุงรักษารายปี (Year 1)</div>
+                    <div class="item-code">รหัส: SV-MAINT-01 | หมวด: Maintenance</div>
+                  </td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">8,000.00</td>
+                  <td class="text-end">8,000.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Totals -->
+        <div class="v2-totals-section">
+          <div class="v2-totals-card">
+            <div class="v2-total-row subtotal">
+              <span class="v2-total-label">Sub Total</span>
+              <span class="v2-total-value">68,000.00</span>
+            </div>
+            <div class="v2-total-row discount">
+              <span class="v2-total-label">Discount (5%)</span>
+              <span class="v2-total-value">-3,400.00</span>
+            </div>
+            <div class="v2-total-row" style="color: #16a34a;">
+              <span class="v2-total-label">VAT (7%)</span>
+              <span class="v2-total-value">4,522.00</span>
+            </div>
+            <div class="v2-total-row total">
+              <span class="v2-total-label">Total</span>
+              <span class="v2-total-value">69,122.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Amount in Words -->
+        <div class="v2-amount-words">
+          <div class="v2-amount-words-label">Invoice Total (In Words)</div>
+          หกสิบเอ็ดพันหนึ่งร้อยยี่สิบสองบาทถ้วน
+        </div>
+
+        <!-- Terms & Notes -->
+        <div class="v2-bottom-sections">
+          <div class="v2-section-card">
+            <div class="v2-section-title">เงื่อนไขและข้อตกลง / Terms and Conditions</div>
+            <div class="v2-section-content">
+              <ol>
+                <li>ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม 7% (VAT Exclusive)</li>
+                <li>ใบเสนอราคานี้มีอายุ 30 วัน นับจากวันที่ออกเอกสาร</li>
+                <li>การชำระเงิน: โอนเงินภายใน 30 วัน (Net 30) หลังจากได้รับใบแจ้งหนี้</li>
+                <li>การติดตั้งและฝึกอบรมจะดำเนินการภายใน 14 วันหลังจากได้รับใบสั่งซื้อ</li>
+                <li>สัญญาบำรุงรักษาครอบคลุมการอัปเดตซอฟต์แวร์และสนับสนุนทางเทคนิค</li>
+              </ol>
+            </div>
+          </div>
+          <div class="v2-section-card">
+            <div class="v2-section-title">หมายเหตุเพิ่มเติม / Additional Notes</div>
+            <div class="v2-section-content">
+              <p>เรายินดีเป็นอย่างยิ่งที่ได้มีโอกาสเสนอโซลูชันครบวงจรสำหรับการจัดการบัญชีและการเงินขององค์กรท่าน</p>
+              <p>โซลูชัน Easy Flow Pro ถูกพัฒนาขึ้นเพื่อตอบสนองความต้องการของธุรกิจไทย โดยเฉพาะเรื่องภาษี บัญชี และรายงานทางการเงินที่สอดคล้องกับกฎหมายไทย</p>
+              <p>หากมีข้อสงสัยหรือต้องการข้อมูลเพิ่มเติม สามารถติดต่อได้ที่:</p>
+              <p><strong>อีเมล:</strong> sales@easyflow.co.th | <strong>โทร:</strong> 02-123-4567</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Contact -->
+        <div class="v2-footer-contact">
+          <p><strong>EASY FLOW CO., LTD.</strong> | 99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</p>
+          <p>โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เว็บไซต์: www.easyflow.co.th</p>
+          <p style="margin-top: 12px; font-size: 12px; color: #999;">This document was generated by Easy Flow Accounting System</p>
+        </div>
+      </div>
+
+      <!-- INVOICE -->
+      <div class="document-v2 doc-v2-invoice" id="doc-v2-invoice" style="display: none;">
+        <div class="v2-company-header">
+          <div class="v2-company-name">EASY FLOW</div>
+          <div class="v2-company-tagline">Accounting & Business Solutions</div>
+          <div class="v2-company-address">99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</div>
+          <div class="v2-company-phone">โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+        </div>
+        <div class="v2-doc-title">
+          <div class="v2-doc-title-main">ใบกำกับภาษี / ใบแจ้งหนี้</div>
+          <div class="v2-doc-title-en">Tax Invoice / Invoice</div>
+        </div>
+        <div class="v2-main-grid">
+          <div class="v2-left-panel">
+            <div class="v2-panel">
+              <div class="v2-panel-title">รายละเอียดเอกสาร</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">เลขที่เอกสาร</span>
+                <span class="v2-field-value">INV-2026-00456</span>
+                <span class="v2-field-label">วันที่เอกสาร</span>
+                <span class="v2-field-value">15 ธันวาคม 2569</span>
+                <span class="v2-field-label">ครบกำหนดชำระ</span>
+                <span class="v2-field-value">14 มกราคม 2570</span>
+                <span class="v2-field-label">สถานะ</span>
+                <span class="v2-field-value" style="color: #f59e0b; font-weight: 600;">ยังไม่ชำระ (Unpaid)</span>
+                <span class="v2-field-label">อ้างอิงใบเสนอราคา</span>
+                <span class="v2-field-value">QT-2026-00123</span>
+                <span class="v2-field-label">ชื่อโครงการ</span>
+                <span class="v2-field-value">โครงการปรับปรุงระบบ IT</span>
+                <span class="v2-field-label">พนักงานขาย</span>
+                <span class="v2-field-value">สมชาย ใจดี</span>
+              </div>
+            </div>
+            <div class="v2-panel">
+              <div class="v2-panel-title">ลูกค้า</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">ชื่อลูกค้า</span>
+                <span class="v2-field-value">บริษัท เอบีซี จำกัด (มหาชน)</span>
+                <span class="v2-field-label">เลขประจำตัวภาษี</span>
+                <span class="v2-field-value">0107547000987</span>
+                <span class="v2-field-label">ที่อยู่</span>
+                <span class="v2-field-value" style="min-height: 60px; align-items: flex-start;">123 ถนนรัชดาภิเษก แขวงดินแดง เขตดินแดง กรุงเทพมหานคร 10400</span>
+                <span class="v2-field-label">ผู้ติดต่อ</span>
+                <span class="v2-field-value">คุณสมหญิง สายใจ</span>
+                <span class="v2-field-label">โทรศัพท์</span>
+                <span class="v2-field-value">02-987-6543</span>
+                <span class="v2-field-label">อีเมล</span>
+                <span class="v2-field-value">procurement@abc.co.th</span>
+              </div>
+            </div>
+          </div>
+          <div class="v2-right-panel">
+            <div class="v2-contact-form">
+              <div class="v2-panel-title" style="margin-top: 0;">ข้อมูลการชำระเงิน / Payment Information</div>
+              <div class="v2-form-grid">
+                <div class="v2-form-group">
+                  <label class="v2-form-label">เงื่อนไขชำระ / Payment Terms</label>
+                  <input type="text" class="v2-form-input filled" value="Net 30 วัน" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">สกุลเงิน / Currency</label>
+                  <input type="text" class="v2-form-input filled" value="THB (บาทไทย)" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ประเภท VAT / VAT Type</label>
+                  <input type="text" class="v2-form-input filled" value="แยกนอก (Exclusive) 7%" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ส่วนลด / Discount</label>
+                  <input type="text" class="v2-form-input filled" value="5% (ตามสัญญา)" readonly>
+                </div>
+                <div class="v2-form-group full-width">
+                  <label class="v2-form-label">บัญชีธนาคาร / Bank Account</label>
+                  <input type="text" class="v2-form-input filled" value="ธนาคารกสิกรไทย สาขาสีลม | เลขที่ 123-4-56789-0 | ชื่อ: บริษัท อีซี่ โฟลว์ จำกัด" readonly>
+                </div>
+                <div class="v2-form-group full-width">
+                  <label class="v2-form-label">หมายเหตุ / Remarks</label>
+                  <input type="text" class="v2-form-input filled" value="ราคาข้างต้นรวมภาษีมูลค่าเพิ่ม 7% แล้ว | กรุณาชำระภายในวันที่ครบกำหนด" readonly>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="v2-items-section">
+          <div class="v2-table-wrapper">
+            <table class="v2-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Item Description</th>
+                  <th class="text-center">Qty</th>
+                  <th class="text-end">Unit Price</th>
+                  <th class="text-end">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><div class="item-name">ซอฟต์แวร์จัดการบัญชี Easy Flow Pro</div><div class="item-code">รหัส: EF-PRO-001</div></td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">45,000.00</td>
+                  <td class="text-end">45,000.00</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><div class="item-name">บริการติดตั้งและฝึกอบรมพนักงาน (2 วัน)</div><div class="item-code">รหัส: SV-INSTALL-01</div></td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">15,000.00</td>
+                  <td class="text-end">15,000.00</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><div class="item-name">สัญญาบำรุงรักษารายปี (Year 1)</div><div class="item-code">รหัส: SV-MAINT-01</div></td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">8,000.00</td>
+                  <td class="text-end">8,000.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="v2-totals-section">
+          <div class="v2-totals-card">
+            <div class="v2-total-row subtotal"><span class="v2-total-label">Sub Total</span><span class="v2-total-value">68,000.00</span></div>
+            <div class="v2-total-row discount"><span class="v2-total-label">Discount (5%)</span><span class="v2-total-value">-3,400.00</span></div>
+            <div class="v2-total-row" style="color: #2563eb;"><span class="v2-total-label">VAT (7%)</span><span class="v2-total-value">4,522.00</span></div>
+            <div class="v2-total-row total"><span class="v2-total-label">Total</span><span class="v2-total-value">69,122.00</span></div>
+          </div>
+        </div>
+        <div class="v2-amount-words">
+          <div class="v2-amount-words-label">Invoice Total (In Words)</div>
+          หกสิบเอ็ดพันหนึ่งร้อยยี่สิบสองบาทถ้วน
+        </div>
+        <div class="v2-bottom-sections">
+          <div class="v2-section-card">
+            <div class="v2-section-title">เงื่อนไขและข้อตกลง / Terms and Conditions</div>
+            <div class="v2-section-content">
+              <ol>
+                <li>ราคาข้างต้นรวมภาษีมูลค่าเพิ่ม 7% แล้ว (VAT Inclusive)</li>
+                <li>กรุณาชำระเงินภายในวันที่ครบกำหนด 14 มกราคม 2570</li>
+                <li>ชำระผ่านการโอนเงินเข้าบัญชีธนาคารกสิกรไทย สาขาสีลม เลขที่ 123-4-56789-0</li>
+                <li>กรุณาระบุเลขที่ใบแจ้งหนี้ (INV-2026-00456) เมื่อทำการชำระเงิน</li>
+                <li>หากชำระเกินกำหนดจะคิดดอกเบี้ย 1.5% ต่อเดือน</li>
+              </ol>
+            </div>
+          </div>
+          <div class="v2-section-card">
+            <div class="v2-section-title">หมายเหตุ / Notes</div>
+            <div class="v2-section-content">
+              <p>ขอบคุณที่ไว้วางใจใช้บริการ Easy Flow</p>
+              <p>ใบกำกับภาษีนี้ออกตามกฎหมายภาษีอากร พ.ศ. 2560</p>
+              <p>สำหรับข้อสงสัย ติดต่อ: billing@easyflow.co.th | 02-123-4567</p>
+            </div>
+          </div>
+        </div>
+        <div class="v2-footer-contact">
+          <p><strong>EASY FLOW CO., LTD.</strong> | 99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</p>
+          <p>โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เว็บไซต์: www.easyflow.co.th</p>
+        </div>
+      </div>
+
+      <!-- RECEIPT -->
+      <div class="document-v2 doc-v2-receipt" id="doc-v2-receipt" style="display: none;">
+        <div class="v2-company-header">
+          <div class="v2-company-name">EASY FLOW</div>
+          <div class="v2-company-tagline">Accounting & Business Solutions</div>
+          <div class="v2-company-address">99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</div>
+          <div class="v2-company-phone">โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+        </div>
+        <div class="v2-doc-title">
+          <div class="v2-doc-title-main">ใบเสร็จรับเงิน</div>
+          <div class="v2-doc-title-en">Official Receipt</div>
+        </div>
+        <div class="v2-main-grid">
+          <div class="v2-left-panel">
+            <div class="v2-panel">
+              <div class="v2-panel-title">รายละเอียดเอกสาร</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">เลขที่เอกสาร</span>
+                <span class="v2-field-value">RC-2026-00789</span>
+                <span class="v2-field-label">วันที่ออกใบเสร็จ</span>
+                <span class="v2-field-value">15 มกราคม 2570</span>
+                <span class="v2-field-label">อ้างอิงใบแจ้งหนี้</span>
+                <span class="v2-field-value">INV-2026-00456</span>
+                <span class="v2-field-label">วิธีชำระ</span>
+                <span class="v2-field-value">โอนเงิน (Bank Transfer)</span>
+                <span class="v2-field-label">เลขที่สลิปโอน</span>
+                <span class="v2-field-value">TRF25700115001234</span>
+                <span class="v2-field-label">สถานะ</span>
+                <span class="v2-field-value" style="color: #16a34a; font-weight: 600;">ชำระครบถ้วน (Paid)</span>
+              </div>
+            </div>
+            <div class="v2-panel">
+              <div class="v2-panel-title">ลูกค้า</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">ชื่อลูกค้า</span>
+                <span class="v2-field-value">บริษัท เอบีซี จำกัด (มหาชน)</span>
+                <span class="v2-field-label">เลขประจำตัวภาษี</span>
+                <span class="v2-field-value">0107547000987</span>
+                <span class="v2-field-label">ที่อยู่</span>
+                <span class="v2-field-value" style="min-height: 60px; align-items: flex-start;">123 ถนนรัชดาภิเษก แขวงดินแดง เขตดินแดง กรุงเทพมหานคร 10400</span>
+              </div>
+            </div>
+          </div>
+          <div class="v2-right-panel">
+            <div class="v2-contact-form">
+              <div class="v2-panel-title" style="margin-top: 0;">ข้อมูลการชำระ / Payment Details</div>
+              <div class="v2-form-grid">
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ธนาคารปลายทาง / Bank</label>
+                  <input type="text" class="v2-form-input filled" value="ธนาคารกสิกรไทย สาขาสีลม" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">เลขที่บัญชี / Account No.</label>
+                  <input type="text" class="v2-form-input filled" value="123-4-56789-0" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ชื่อบัญชี / Account Name</label>
+                  <input type="text" class="v2-form-input filled" value="บริษัท อีซี่ โฟลว์ จำกัด" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">วันที่เงินเข้าบัญชี / Date Received</label>
+                  <input type="text" class="v2-form-input filled" value="15 มกราคม 2570" readonly>
+                </div>
+                <div class="v2-form-group full-width">
+                  <label class="v2-form-label">หมายเหตุ / Remarks</label>
+                  <input type="text" class="v2-form-input filled" value="ได้รับชำระครบถ้วนตามใบแจ้งหนี้ INV-2026-00456" readonly>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="v2-items-section">
+          <div class="v2-table-wrapper">
+            <table class="v2-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Item Description</th>
+                  <th class="text-center">Qty</th>
+                  <th class="text-end">Unit Price</th>
+                  <th class="text-end">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><div class="item-name">ชำระเงินตามใบแจ้งหนี้ INV-2026-00456</div><div class="item-code">ซอฟต์แวร์ Easy Flow Pro + ติดตั้ง + บำรุงรักษา</div></td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">69,122.00</td>
+                  <td class="text-end">69,122.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="v2-totals-section">
+          <div class="v2-totals-card">
+            <div class="v2-total-row subtotal"><span class="v2-total-label">รวมเป็นเงิน</span><span class="v2-total-value">69,122.00</span></div>
+            <div class="v2-total-row total"><span class="v2-total-label">จำนวนเงินที่ได้รับชำระ</span><span class="v2-total-value">69,122.00</span></div>
+          </div>
+        </div>
+        <div class="v2-amount-words">
+          <div class="v2-amount-words-label">Amount Received (In Words)</div>
+          หกสิบเอ็ดพันหนึ่งร้อยยี่สิบสองบาทถ้วน
+        </div>
+        <div class="v2-bottom-sections">
+          <div class="v2-section-card">
+            <div class="v2-section-title">หมายเหตุ / Notes</div>
+            <div class="v2-section-content">
+              <p>ได้รับชำระครบถ้วนตามใบแจ้งหนี้ INV-2026-00456</p>
+              <p>ขอแสดงความขอบคุณสำหรับการชำระเงิน准ทันเวลา</p>
+              <p>ใบเสร็จนี้เป็นหลักฐานการชำระเงินที่ถูกต้องตามกฎหมาย</p>
+            </div>
+          </div>
+          <div class="v2-section-card">
+            <div class="v2-section-title">เงื่อนไข / Terms</div>
+            <div class="v2-section-content">
+              <p>ใบเสร็จนี้ออกตามกฎหมายภาษีอากร พ.ศ. 2560</p>
+              <p>หากพบข้อผิดพลาด กรุณาติดต่อภายใน 7 วันทำการ</p>
+              <p>ติดต่อ: billing@easyflow.co.th | 02-123-4567</p>
+            </div>
+          </div>
+        </div>
+        <div class="v2-footer-contact">
+          <p><strong>EASY FLOW CO., LTD.</strong> | 99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</p>
+          <p>โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เว็บไซต์: www.easyflow.co.th</p>
+        </div>
+      </div>
+
+      <!-- CREDIT NOTE -->
+      <div class="document-v2 doc-v2-credit" id="doc-v2-credit" style="display: none;">
+        <div class="v2-company-header">
+          <div class="v2-company-name">EASY FLOW</div>
+          <div class="v2-company-tagline">Accounting & Business Solutions</div>
+          <div class="v2-company-address">99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</div>
+          <div class="v2-company-phone">โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+        </div>
+        <div class="v2-doc-title">
+          <div class="v2-doc-title-main">ใบลดหนี้</div>
+          <div class="v2-doc-title-en">Credit Note</div>
+        </div>
+        <div class="v2-main-grid">
+          <div class="v2-left-panel">
+            <div class="v2-panel">
+              <div class="v2-panel-title">รายละเอียดเอกสาร</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">เลขที่เอกสาร</span>
+                <span class="v2-field-value">CN-2026-00045</span>
+                <span class="v2-field-label">วันที่เอกสาร</span>
+                <span class="v2-field-value">20 มกราคม 2570</span>
+                <span class="v2-field-label">อ้างอิงใบแจ้งหนี้</span>
+                <span class="v2-field-value">INV-2026-00456</span>
+                <span class="v2-field-label">เหตุผล</span>
+                <span class="v2-field-value">ส่งคืนสินค้าไม่ตรงรายการ</span>
+                <span class="v2-field-label">สถานะ</span>
+                <span class="v2-field-value" style="color: #dc2626; font-weight: 600;">ออกแล้ว (Issued)</span>
+              </div>
+            </div>
+            <div class="v2-panel">
+              <div class="v2-panel-title">ลูกค้า</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">ชื่อลูกค้า</span>
+                <span class="v2-field-value">บริษัท เอบีซี จำกัด (มหาชน)</span>
+                <span class="v2-field-label">เลขประจำตัวภาษี</span>
+                <span class="v2-field-value">0107547000987</span>
+                <span class="v2-field-label">ที่อยู่</span>
+                <span class="v2-field-value" style="min-height: 60px; align-items: flex-start;">123 ถนนรัชดาภิเษก แขวงดินแดง เขตดินแดง กรุงเทพมหานคร 10400</span>
+              </div>
+            </div>
+          </div>
+          <div class="v2-right-panel">
+            <div class="v2-contact-form">
+              <div class="v2-panel-title" style="margin-top: 0;">รายละเอียดการลดหนี้ / Credit Details</div>
+              <div class="v2-form-grid">
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ประเภท / Type</label>
+                  <input type="text" class="v2-form-input filled" value="ส่งคืนสินค้า / Return Goods" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">สาเหตุ / Reason</label>
+                  <input type="text" class="v2-form-input filled" value="สินค้าไม่ตรงกับรายการสั่งซื้อ (Wrong Item)" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ประเภท VAT / VAT Type</label>
+                  <input type="text" class="v2-form-input filled" value="แยกนอก (Exclusive) 7%" readonly>
+                </div>
+                <div class="v2-form-group full-width">
+                  <label class="v2-form-label">หมายเหตุ / Remarks</label>
+                  <input type="text" class="v2-form-input filled" value="ออกใบลดหนี้เพื่อยกเลิกสัญญาบำรุงรักษาตามที่ลูกค้าขอ" readonly>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="v2-items-section">
+          <div class="v2-table-wrapper">
+            <table class="v2-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Item Description</th>
+                  <th class="text-center">Qty</th>
+                  <th class="text-end">Unit Price</th>
+                  <th class="text-end">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><div class="item-name">สัญญาบำรุงรักษารายปี (Year 1) - ยกเลิก</div><div class="item-code">รหัส: SV-MAINT-01 | อ้างอิง INV-2026-00456</div></td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">8,000.00</td>
+                  <td class="text-end">8,000.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="v2-totals-section">
+          <div class="v2-totals-card">
+            <div class="v2-total-row subtotal"><span class="v2-total-label">รวมเป็นเงิน</span><span class="v2-total-value">8,000.00</span></div>
+            <div class="v2-total-row" style="color: #dc2626;"><span class="v2-total-label">VAT (7%)</span><span class="v2-total-value">560.00</span></div>
+            <div class="v2-total-row total"><span class="v2-total-label">ยอดลดหนี้สุทธิ</span><span class="v2-total-value">8,560.00</span></div>
+          </div>
+        </div>
+        <div class="v2-amount-words">
+          <div class="v2-amount-words-label">Credit Amount (In Words)</div>
+          แปดพันห้าร้อยหกสิบบาทถ้วน
+        </div>
+        <div class="v2-bottom-sections">
+          <div class="v2-section-card">
+            <div class="v2-section-title">หมายเหตุ / Notes</div>
+            <div class="v2-section-content">
+              <p>ออกใบลดหนี้เพื่อยกเลิกสัญญาบำรุงรักษาตามที่ลูกค้าขอ</p>
+              <p>ยอดลดหนี้นี้จะนำไปหักกับใบแจ้งหนี้ครั้งต่อไป</p>
+              <p>ตามกฎหมายภาษีอากร พ.ศ. 2560</p>
+            </div>
+          </div>
+          <div class="v2-section-card">
+            <div class="v2-section-title">เงื่อนไข / Terms</div>
+            <div class="v2-section-content">
+              <p>ใบลดหนี้เป็นเอกสารทางการเงินที่ถูกต้องตามกฎหมาย</p>
+              <p>หากพบข้อผิดพลาด กรุณาติดต่อภายใน 7 วันทำการ</p>
+              <p>ติดต่อ: billing@easyflow.co.th | 02-123-4567</p>
+            </div>
+          </div>
+        </div>
+        <div class="v2-footer-contact">
+          <p><strong>EASY FLOW CO., LTD.</strong> | 99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</p>
+          <p>โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เว็บไซต์: www.easyflow.co.th</p>
+        </div>
+      </div>
+
+      <!-- DEBIT NOTE -->
+      <div class="document-v2 doc-v2-debit" id="doc-v2-debit" style="display: none;">
+        <div class="v2-company-header">
+          <div class="v2-company-name">EASY FLOW</div>
+          <div class="v2-company-tagline">Accounting & Business Solutions</div>
+          <div class="v2-company-address">99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</div>
+          <div class="v2-company-phone">โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+        </div>
+        <div class="v2-doc-title">
+          <div class="v2-doc-title-main">ใบเพิ่มหนี้</div>
+          <div class="v2-doc-title-en">Debit Note</div>
+        </div>
+        <div class="v2-main-grid">
+          <div class="v2-left-panel">
+            <div class="v2-panel">
+              <div class="v2-panel-title">รายละเอียดเอกสาร</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">เลขที่เอกสาร</span>
+                <span class="v2-field-value">DB-2026-00012</span>
+                <span class="v2-field-label">วันที่เอกสาร</span>
+                <span class="v2-field-value">25 มกราคม 2570</span>
+                <span class="v2-field-label">อ้างอิงใบแจ้งหนี้</span>
+                <span class="v2-field-value">INV-2026-00456</span>
+                <span class="v2-field-label">เหตุผล</span>
+                <span class="v2-field-value">ปรับเพิ่มค่าบริการเพิ่มเติม</span>
+                <span class="v2-field-label">สถานะ</span>
+                <span class="v2-field-value" style="color: #9333ea; font-weight: 600;">ออกแล้ว (Issued)</span>
+              </div>
+            </div>
+            <div class="v2-panel">
+              <div class="v2-panel-title">ลูกค้า</div>
+              <div class="v2-field-grid">
+                <span class="v2-field-label">ชื่อลูกค้า</span>
+                <span class="v2-field-value">บริษัท เอบีซี จำกัด (มหาชน)</span>
+                <span class="v2-field-label">เลขประจำตัวภาษี</span>
+                <span class="v2-field-value">0107547000987</span>
+                <span class="v2-field-label">ที่อยู่</span>
+                <span class="v2-field-value" style="min-height: 60px; align-items: flex-start;">123 ถนนรัชดาภิเษก แขวงดินแดง เขตดินแดง กรุงเทพมหานคร 10400</span>
+              </div>
+            </div>
+          </div>
+          <div class="v2-right-panel">
+            <div class="v2-contact-form">
+              <div class="v2-panel-title" style="margin-top: 0;">รายละเอียดการเพิ่มหนี้ / Debit Details</div>
+              <div class="v2-form-grid">
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ประเภท / Type</label>
+                  <input type="text" class="v2-form-input filled" value="เพิ่มบริการ / Additional Service" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">สาเหตุ / Reason</label>
+                  <input type="text" class="v2-form-input filled" value="ลูกค้าขอเพิ่มโมดูลรายงานขั้นสูง" readonly>
+                </div>
+                <div class="v2-form-group">
+                  <label class="v2-form-label">ประเภท VAT / VAT Type</label>
+                  <input type="text" class="v2-form-input filled" value="แยกนอก (Exclusive) 7%" readonly>
+                </div>
+                <div class="v2-form-group full-width">
+                  <label class="v2-form-label">หมายเหตุ / Remarks</label>
+                  <input type="text" class="v2-form-input filled" value="ตามสัญญาเพิ่มเติมวันที่ 20 มกราคม 2570" readonly>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="v2-items-section">
+          <div class="v2-table-wrapper">
+            <table class="v2-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Item Description</th>
+                  <th class="text-center">Qty</th>
+                  <th class="text-end">Unit Price</th>
+                  <th class="text-end">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><div class="item-name">โมดูลรายงานขั้นสูง (Advanced Reports Module)</div><div class="item-code">รหัส: EF-ADV-RPT | เพิ่มเติมจาก INV-2026-00456</div></td>
+                  <td class="text-center">1</td>
+                  <td class="text-end">12,000.00</td>
+                  <td class="text-end">12,000.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="v2-totals-section">
+          <div class="v2-totals-card">
+            <div class="v2-total-row subtotal"><span class="v2-total-label">รวมเป็นเงิน</span><span class="v2-total-value">12,000.00</span></div>
+            <div class="v2-total-row" style="color: #9333ea;"><span class="v2-total-label">VAT (7%)</span><span class="v2-total-value">840.00</span></div>
+            <div class="v2-total-row total"><span class="v2-total-label">ยอดเพิ่มหนี้สุทธิ</span><span class="v2-total-value">12,840.00</span></div>
+          </div>
+        </div>
+        <div class="v2-amount-words">
+          <div class="v2-amount-words-label">Debit Amount (In Words)</div>
+          สิบสองพันแปดร้อยสี่สิบบาทถ้วน
+        </div>
+        <div class="v2-bottom-sections">
+          <div class="v2-section-card">
+            <div class="v2-section-title">หมายเหตุ / Notes</div>
+            <div class="v2-section-content">
+              <p>ออกใบเพิ่มหนี้สำหรับโมดูลรายงานขั้นสูงที่ลูกค้าขอเพิ่ม</p>
+              <p>ตามสัญญาเพิ่มเติมวันที่ 20 มกราคม 2570</p>
+              <p>ตามกฎหมายภาษีอากร พ.ศ. 2560</p>
+            </div>
+          </div>
+          <div class="v2-section-card">
+            <div class="v2-section-title">เงื่อนไข / Terms</div>
+            <div class="v2-section-content">
+              <p>ใบเพิ่มหนี้เป็นเอกสารทางการเงินที่ถูกต้องตามกฎหมาย</p>
+              <p>กรุณาชำระเงินภายใน 30 วัน นับจากวันที่เอกสาร</p>
+              <p>ติดต่อ: billing@easyflow.co.th | 02-123-4567</p>
+            </div>
+          </div>
+        </div>
+        <div class="v2-footer-contact">
+          <p><strong>EASY FLOW CO., LTD.</strong> | 99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110</p>
+          <p>โทร. 02-123-4567 | อีเมล: info@easyflow.co.th | เว็บไซต์: www.easyflow.co.th</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 30px; padding: 20px; background: var(--white); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+      <h3 style="margin-bottom: 16px; color: var(--secondary);">🎨 Layout v2 - Form Style Design Highlights</h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px;">
+        <div style="padding: 16px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">Form-Style Fields</strong>
+          <p style="margin-top: 8px; font-size: 14px; color: var(--muted);">Right panel uses input-style fields (read-only) for additional info - matches FOOBAR LABS reference design</p>
+        </div>
+        <div style="padding: 16px; background: #eff6ff; border-radius: 8px; border-left: 4px solid #2563eb;">
+          <strong style="color: #2563eb;">Two-Column Layout</strong>
+          <p style="margin-top: 8px; font-size: 14px; color: var(--muted);">Document details (left) + Additional fields (right) - efficient use of horizontal space</p>
+        </div>
+        <div style="padding: 16px; background: #fff7ed; border-radius: 8px; border-left: 4px solid #ea580c;">
+          <strong style="color: #ea580c;">Clean Items Table</strong>
+          <p style="margin-top: 8px; font-size: 14px; color: var(--muted);">Simple columns: No | Description | Qty | Unit Price | Amount with product codes as sub-text</p>
+        </div>
+        <div style="padding: 16px; background: #fef2f2; border-radius: 8px; border-left: 4px solid #dc2626;">
+          <strong style="color: #dc2626;">Totals Card</strong>
+          <p style="margin-top: 8px; font-size: 14px; color: var(--muted);">Right-aligned totals panel with Sub Total, Discount, VAT, Total - clear visual hierarchy</p>
+        </div>
+        <div style="padding: 16px; background: #faf5ff; border-radius: 8px; border-left: 4px solid #9333ea;">
+          <strong style="color: #9333ea;">Thai Baht Words</strong>
+          <p style="margin-top: 8px; font-size: 14px; color: var(--muted);">Prominent "Amount in Words" section - required for Thai tax documents</p>
+        </div>
+        <div style="padding: 16px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">Terms & Notes Split</strong>
+          <p style="margin-top: 8px; font-size: 14px; color: var(--muted);">Two-column bottom section: Terms/Conditions (left) + Additional Notes (right)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchDoc(docType) {
+      document.querySelectorAll('.document-v2').forEach(doc => {
+        doc.style.display = 'none';
+      });
+      document.getElementById('doc-v2-' + docType).style.display = 'block';
+      
+      document.querySelectorAll('.doc-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      document.querySelector('.doc-tab[data-doc="' + docType + '"]').classList.add('active');
+    }
+
+    function goBack() {
+      alert('Back to document list');
+    }
+
+    function printDoc() {
+      window.print();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key >= '1' && e.key <= '5') {
+        const docs = ['quotation', 'invoice', 'receipt', 'credit', 'debit'];
+        switchDoc(docs[parseInt(e.key) - 1]);
+      }
+    });
+  </script>
+</body>
+</html>

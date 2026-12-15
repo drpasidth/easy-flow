@@ -374,8 +374,8 @@ const SECTIONS = [
       {
         title: { en: 'Back up your data', th: 'การสำรองข้อมูล' },
         body: {
-          en: 'All data is kept in the database file data/easyflow.db, and PDF documents are kept in data/documents. Copy these files regularly to a safe place. See the README for where the files are stored.',
-          th: 'ข้อมูลทั้งหมดเก็บในไฟล์ฐานข้อมูล data/easyflow.db และเอกสาร PDF เก็บในโฟลเดอร์ data/documents ควรคัดลอกไฟล์เหล่านี้ไปเก็บไว้ในที่ปลอดภัยเป็นประจำ ดูตำแหน่งไฟล์ได้ในไฟล์ README',
+          en: 'All data is kept in the database file data/easyflow.db, and media files (PDF documents and OCR photos) are kept in the data/media folder (sub-folders documents and ocr-images). Copy these files regularly to a safe place. See the README for where the files are stored.',
+          th: 'ข้อมูลทั้งหมดเก็บในไฟล์ฐานข้อมูล data/easyflow.db และไฟล์สื่อ (เอกสาร PDF และรูป OCR) เก็บในโฟลเดอร์ data/media (โฟลเดอร์ย่อย documents และ ocr-images) ควรคัดลอกไฟล์เหล่านี้ไปเก็บไว้ในที่ปลอดภัยเป็นประจำ ดูตำแหน่งไฟล์ได้ในไฟล์ README',
         },
       },
     ],

@@ -7,9 +7,14 @@ import {
 
 const EMPTY = { username: '', password: '', displayName: '', role: 'staff', active: true, permissions: STAFF_PRESET };
 
-export default function UserManagement({ users, currentUsername, onChange }) {
+export default function UserManagement({ users, currentUsername, currentTenantId, viewerIsSuperuser = false, onChange }) {
   const [form, setForm] = useState(null); // { mode: 'add'|'edit', id?, ...fields }
   const [error, setError] = useState('');
+
+  // A tenant's admin only sees and manages users of the same tenant. Users without a tenant (the company's own accounts) are shown to them as before only when there is no tenant.
+  const inScope = (u) => !currentTenantId || u.tenantId === currentTenantId;
+  // Superuser accounts are visible only to a superuser; everyone else never sees them in the list.
+  const visibleUsers = users.filter((u) => inScope(u) && (viewerIsSuperuser || u.role !== 'superuser'));
 
   const adminCount = (list) => list.filter((u) => u.role === 'admin' && u.active).length;
 
@@ -32,6 +37,7 @@ export default function UserManagement({ users, currentUsername, onChange }) {
     const username = form.username.trim();
     if (!username) return setError('กรุณาระบุชื่อผู้ใช้');
     if (users.some((u) => u.username === username && u.id !== form.id)) return setError('ชื่อผู้ใช้นี้มีอยู่แล้ว');
+    if (form.mode === 'edit' && !visibleUsers.some((u) => u.id === form.id)) return setError('ไม่พบผู้ใช้นี้');
     if (!form.password) return setError('กรุณาระบุรหัสผ่าน');
     const item = {
       username,
@@ -42,13 +48,15 @@ export default function UserManagement({ users, currentUsername, onChange }) {
       permissions: form.permissions,
     };
 
+    // Keep other tenants' users untouched: always save the full list.
     if (form.mode === 'add') {
       const nextId = users.reduce((m, u) => Math.max(m, u.id || 0), 0) + 1;
-      onChange([...users, { id: nextId, ...item }]);
+      const tenantPart = currentTenantId ? { tenantId: currentTenantId } : {};
+      onChange([...users, { id: nextId, ...item, ...tenantPart }]);
     } else {
       const next = users.map((u) => (u.id === form.id ? { ...u, ...item } : u));
-      // Always keep at least one active admin.
-      if (adminCount(next) === 0) return setError('ต้องมีผู้ดูแลระบบ (Admin) ที่ใช้งานได้อย่างน้อย 1 คน');
+      // Always keep at least one active admin in this list.
+      if (adminCount(next.filter(inScope)) === 0) return setError('ต้องมีผู้ดูแลระบบ (Admin) ที่ใช้งานได้อย่างน้อย 1 คน');
       onChange(next);
     }
     setForm(null);
@@ -57,7 +65,7 @@ export default function UserManagement({ users, currentUsername, onChange }) {
   const remove = (u) => {
     if (u.username === currentUsername) return;
     const next = users.filter((x) => x.id !== u.id);
-    if (adminCount(next) === 0) return alert('ต้องมีผู้ดูแลระบบ (Admin) ที่ใช้งานได้อย่างน้อย 1 คน');
+    if (adminCount(next.filter(inScope)) === 0) return alert('ต้องมีผู้ดูแลระบบ (Admin) ที่ใช้งานได้อย่างน้อย 1 คน');
     if (!window.confirm(`ลบผู้ใช้ ${u.username} ?`)) return;
     onChange(next);
   };
@@ -167,7 +175,7 @@ export default function UserManagement({ users, currentUsername, onChange }) {
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
+            {visibleUsers.map((u) => (
               <tr key={u.id}>
                 <td>{u.username} {u.username === currentUsername && <span className="badge badge-confirmed">you</span>}</td>
                 <td>{u.displayName}</td>

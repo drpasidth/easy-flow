@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Easy Flow · Sign up</title>
+<style>
+  :root { --bg:#fbfaf7; --card:#fff; --ink:#2d3340; --muted:#6b7280; --line:#ebe8e1; --accent:#5b8f7b; --accent-soft:#e6f0ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI","Helvetica Neue",Arial,"Noto Sans Thai",sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:16px 32px; border-bottom:1px solid var(--line); background:#fbfaf7; }
+  header a { color:var(--accent); text-decoration:none; font-weight:700; }
+  main { max-width:720px; margin:36px auto; padding:0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:32px; }
+  h1 { margin:0 0 6px; font-size:1.7rem; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .full { grid-column:1 / -1; }
+  label { display:block; font-size:0.9rem; font-weight:600; margin-bottom:6px; }
+  label small { font-weight:400; color:var(--muted); }
+  .hint { display:block; color:var(--muted); font-size:0.8rem; margin-top:4px; }
+  .pw { position:relative; }
+  .pw input { padding-right:44px; }
+  .eye { position:absolute; right:6px; top:50%; transform:translateY(-50%); flex:none; min-width:0;
+         width:34px; height:34px; padding:0; border-radius:8px; background:transparent; color:var(--muted);
+         font-size:1rem; line-height:1; }
+  .eye:hover { background:var(--accent-soft); opacity:1; }
+  .eye.on { color:var(--accent); }
+  input, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; }
+  textarea { min-height:80px; resize:vertical; }
+  input:focus, textarea:focus { outline:2px solid var(--accent-soft); border-color:var(--accent); }
+  .plans { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:6px; }
+  .plan { border:1px solid var(--line); border-radius:12px; padding:14px; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
+  .plan input { width:auto; margin-top:4px; }
+  .plan.selected { border-color:var(--accent); background:var(--accent-soft); }
+  .plan b { display:block; font-size:1.05rem; }
+  .plan span { color:var(--muted); font-size:0.85rem; }
+  .actions { display:flex; gap:12px; margin-top:26px; flex-wrap:wrap; }
+  button { flex:1; min-width:200px; padding:13px 18px; border:0; border-radius:999px; font:inherit; font-weight:600; cursor:pointer; color:#fff; background:var(--accent); }
+  button.alt { background:#2d3340; }
+  button:hover { opacity:.92; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .docs { margin-top:26px; display:flex; flex-direction:column; gap:14px; }
+  .doc { border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:#fdfcfa; }
+  .doc h3 { margin:0 0 8px; font-size:1rem; }
+  .doc-body { max-height:180px; overflow-y:auto; font-size:0.85rem; line-height:1.55; color:#3f4655; border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#fff; }
+  .doc-body h4 { margin:10px 0 4px; font-size:0.88rem; }
+  .doc-body p { margin:0 0 6px; }
+  .doc-body table { border-collapse:collapse; width:100%; margin:6px 0; font-size:0.82rem; }
+  .doc-body th, .doc-body td { border:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+  .doc-status { font-size:0.8rem; color:var(--muted); margin:6px 0 0; }
+  .doc-status.ok { color:var(--accent); }
+  .doc-status.bad { color:#b42318; }
+  .accept { display:flex; gap:8px; align-items:center; margin-top:10px; font-weight:600; font-size:0.9rem; cursor:pointer; }
+  .accept input { width:auto; margin:0; }
+  .accept.disabled { opacity:.5; cursor:not-allowed; }
+  .error { color:#b42318; margin-top:14px; display:none; }
+  .done { display:none; text-align:center; padding:20px 0; }
+  .done h2 { color:var(--accent); }
+  .note { color:var(--muted); font-size:0.85rem; margin-top:18px; }
+  @media (max-width:640px) { .grid, .plans { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">Easy Flow - Easy Life</a>
+  <a href="/">&larr; Back to home</a>
+</header>
+
+<main>
+  <div class="card" id="formCard">
+    <h1>Sign up for Easy Flow <small style="font-weight:400;color:var(--muted)">(สมัครใช้งาน)</small></h1>
+    <p class="sub">Start with a 30-day free trial, or choose a membership plan. All fields are required.</p>
+
+    <form id="signupForm" novalidate>
+      <div class="grid">
+        <div class="full">
+          <label for="company">Company name <small>(ชื่อบริษัท)</small></label>
+          <input id="company" name="company" required>
+        </div>
+        <div class="full">
+          <label for="address">Address <small>(ที่อยู่)</small></label>
+          <textarea id="address" name="address" required></textarea>
+        </div>
+        <div>
+          <label for="vat">VAT registration no. <small>(เลขทะเบียนภาษีมูลค่าเพิ่ม) — optional</small></label>
+          <input id="vat" name="vat" inputmode="numeric" maxlength="13" placeholder="13 digits (optional)">
+        </div>
+        <div>
+          <label for="contact">Contact person <small>(ผู้ติดต่อ)</small></label>
+          <input id="contact" name="contact" required>
+        </div>
+        <div>
+          <label for="mobile">Mobile phone <small>(เบอร์มือถือ)</small></label>
+          <input id="mobile" name="mobile" type="tel" placeholder="0xx-xxx-xxxx" required>
+        </div>
+        <div>
+          <label for="email">Email <small>(อีเมล)</small></label>
+          <input id="email" name="email" type="email" required>
+        </div>
+        <div>
+          <label for="username">Username <small>(ชื่อผู้ใช้)</small></label>
+          <input id="username" name="username" autocomplete="username" required>
+          <small class="hint">3–30 characters: letters, numbers, . _ -</small>
+        </div>
+        <div></div>
+        <div>
+          <label for="password">Password <small>(รหัสผ่าน)</small></label>
+          <div class="pw">
+            <input id="password" name="password" type="password" autocomplete="new-password" required>
+            <button type="button" class="eye" data-target="password" aria-label="Show or hide password">👁</button>
+          </div>
+          <small class="hint">At least 8 characters</small>
+        </div>
+        <div>
+          <label for="confirm">Confirm password <small>(ยืนยันรหัสผ่าน)</small></label>
+          <div class="pw">
+            <input id="confirm" name="confirm" type="password" autocomplete="new-password" required>
+            <button type="button" class="eye" data-target="confirm" aria-label="Show or hide password">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:24px;">
+        <label>Membership plan (for paid subscription) <small>(แพ็กเกจสมาชิก)</small></label>
+        <div class="plans">
+          <label class="plan selected" id="planYearly">
+            <input type="radio" name="plan" value="yearly" checked>
+            <div><b>4,788 THB / year</b><span>1-year membership</span></div>
+          </label>
+          <label class="plan" id="planBiennial">
+            <input type="radio" name="plan" value="biennial">
+            <div><b>9,000 THB / 2 years</b><span>2-year membership</span></div>
+          </label>
+        </div>
+      </div>
+
+      <div class="docs">
+        <div class="doc" id="docPdpa">
+          <h3>1. Personal Data Protection Notice <small style="font-weight:400;color:var(--muted)">(ประกาศการคุ้มครองข้อมูลส่วนบุคคล)</small></h3>
+          <div class="doc-body" data-doc="pdpa"><p>Loading document…</p></div>
+          <p class="doc-status" data-status="pdpa">Scroll to the bottom of the document to continue.</p>
+          <label class="accept disabled" id="acceptPdpaLabel"><input type="checkbox" id="acceptPdpa" disabled> I have read and agree to the Personal Data Protection Notice.</label>
+        </div>
+
+        <div class="doc" id="docAgreement">
+          <h3>2. Service Agreement <small style="font-weight:400;color:var(--muted)">(ข้อตกลงการให้บริการ)</small></h3>
+          <div class="doc-body" data-doc="agreement"><p>Loading document…</p></div>
+          <p class="doc-status" data-status="agreement">Scroll to the bottom of the document to continue.</p>
+          <label class="accept disabled" id="acceptAgreementLabel"><input type="checkbox" id="acceptAgreement" disabled> I have read and agree to the Service Agreement.</label>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="btnTrial">Submit for Free Trial (30 days)</button>
+        <button type="button" class="alt" id="btnMember">Submit for Membership</button>
+      </div>
+      <p class="error" id="error"></p>
+    </form>
+    <p class="note">Free trial: 30 days of full use, no payment needed. Membership: you will go to the payment page and pay by Thai PromptPay QR.</p>
+  </div>
+
+  <div class="card done" id="doneCard">
+    <h2>Thank you!</h2>
+    <p id="doneText"></p>
+    <p><a href="/">Back to home</a></p>
+  </div>
+</main>
+
+<script>
+  var FIELDS = ['company', 'address', 'contact', 'mobile', 'email']; // VAT is optional
+  var form = document.getElementById('signupForm');
+  var errorEl = document.getElementById('error');
+
+  function readForm() {
+    var data = {};
+    FIELDS.forEach(function (f) { data[f] = form[f].value.trim(); });
+    data.username = form.username.value.trim();
+    // Passwords are checked here and sent to the server only to create the login.
+    data.password = form.password.value;
+    data.confirm = form.confirm.value;
+    data.plan = form.plan.value;
+    return data;
+  }
+
+  function validate(d) {
+    for (var i = 0; i < FIELDS.length; i++) {
+      if (!d[FIELDS[i]]) return 'Please fill in all fields.';
+    }
+    if (d.vat && !/^\d{13}$/.test(d.vat)) return 'VAT registration number must be 13 digits.';
+    if (!/^0\d{8,9}$/.test(d.mobile.replace(/[\s-]/g, ''))) return 'Please enter a valid Thai mobile number.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return 'Please enter a valid email address.';
+    if (!/^[A-Za-z0-9._-]{3,30}$/.test(d.username)) return 'Username must be 3–30 characters: letters, numbers, . _ -';
+    if (d.password.length < 8) return 'Password must be at least 8 characters.';
+    if (d.password !== d.confirm) return 'Password and confirm password do not match.';
+    return '';
+  }
+
+  function showError(msg) { errorEl.textContent = msg; errorEl.style.display = 'block'; }
+
+  // Local copy used by payment.html to show the company and plan. The password is never stored here.
+  function saveSignup(d, type) {
+    var list = JSON.parse(localStorage.getItem('easyflow-signups') || '[]');
+    var rec = {
+      id: 'SU' + Date.now(), type: type, company: d.company, address: d.address, vat: d.vat,
+      contact: d.contact, mobile: d.mobile, email: d.email, username: d.username, plan: d.plan,
+      createdAt: new Date().toISOString()
+    };
+    list.push(rec);
+    localStorage.setItem('easyflow-signups', JSON.stringify(list));
+    return rec;
+  }
+
+  // Show / hide password eye buttons
+  document.querySelectorAll('.eye').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.getAttribute('data-target'));
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.classList.toggle('on', show);
+    });
+  });
+
+  // Highlight the selected plan card
+  form.plan.forEach(function (r) {
+    r.addEventListener('change', function () {
+      document.getElementById('planYearly').classList.toggle('selected', form.plan[0].checked);
+      document.getElementById('planBiennial').classList.toggle('selected', form.plan[1].checked);
+    });
+  });
+
+  // ---- Must-read documents ----
+  // The text is loaded from /legal/*.html (one source for the page and the server record).
+  // A checkbox unlocks only after the document is scrolled to the bottom.
+  var LEGAL_FILES = { pdpa: 'pdpa-notice.html', agreement: 'service-agreement.html' };
+  var docState = { pdpa: false, agreement: false };
+  var docVersion = { pdpa: '', agreement: '' };
+
+  function checkboxFor(key) { return document.getElementById(key === 'pdpa' ? 'acceptPdpa' : 'acceptAgreement'); }
+
+  function setupDoc(key) {
+    var body = document.querySelector('[data-doc="' + key + '"]');
+    var status = document.querySelector('[data-status="' + key + '"]');
+    var box = checkboxFor(key);
+    var label = box.parentNode;
+    function markRead() {
+      if (docState[key]) return;
+      docState[key] = true;
+      status.textContent = 'Read to the end (version ' + docVersion[key] + '). Please tick the box below to accept.';
+      status.classList.add('ok');
+      box.disabled = false;
+      label.classList.remove('disabled');
+    }
+    body.addEventListener('scroll', function () {
+      if (body.scrollTop + body.clientHeight >= body.scrollHeight - 6) markRead();
+    });
+    // If the text fits without scrolling, it counts as read.
+    if (body.scrollHeight <= body.clientHeight + 6) markRead();
+  }
+
+  function loadDoc(key) {
+    var body = document.querySelector('[data-doc="' + key + '"]');
+    var status = document.querySelector('[data-status="' + key + '"]');
+    return fetch('/legal/' + LEGAL_FILES[key], { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var article = doc.querySelector('article');
+        if (!article) throw new Error('document is empty');
+        docVersion[key] = article.getAttribute('data-version') || '';
+        body.innerHTML = article.innerHTML;
+        setupDoc(key);
+      })
+      .catch(function () {
+        status.textContent = 'Could not load this document. Please refresh the page.';
+        status.classList.add('bad');
+      });
+  }
+  loadDoc('pdpa');
+  loadDoc('agreement');
+
+  // Returns an error message unless both documents were read and accepted.
+  function checkDocuments() {
+    if (!docState.pdpa || !docState.agreement) return 'Please read the Personal Data Protection Notice and the Service Agreement to the end.';
+    if (!checkboxFor('pdpa').checked || !checkboxFor('agreement').checked) {
+      return 'Please tick the boxes to accept the Personal Data Protection Notice and the Service Agreement.';
+    }
+    return '';
+  }
+
+  // Sent to the server, which records the acceptance with the document fingerprints.
+  function acceptancePayload() {
+    return { pdpa: checkboxFor('pdpa').checked === true, agreement: checkboxFor('agreement').checked === true };
+  }
+
+  document.getElementById('btnTrial').addEventListener('click', function () {
+    var d = readForm();
+    var msg = validate(d) || checkDocuments();
+    if (msg) return showError(msg);
+    var btn = this;
+    btn.disabled = true;
+    errorEl.style.display = 'none';
+    fetch('/api/signup/trial', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        company: d.company, address: d.address, vat: d.vat, contact: d.contact,
+        mobile: d.mobile, email: d.email, username: d.username, password: d.password,
+        acceptance: acceptancePayload()
+      })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'Request failed');
+      });
+    }).then(function () {
+      document.getElementById('formCard').style.display = 'none';
+      document.getElementById('doneCard').style.display = 'block';
+      document.getElementById('doneText').textContent =
+        'Thank you for interesting in our service, your request has been sent to our admin team. ' +
+        'You will be noticed by email when get approval soonest';
+    }).catch(function (err) {
+      showError('Could not send your request: ' + err.message);
+    }).then(function () { btn.disabled = false; });
+  });
+
+  document.getElementById('btnMember').addEventListener('click', function () {
+    var d = readForm();
+    var msg = validate(d) || checkDocuments();
+    if (msg) return showError(msg);
+    var btn = this;
+    btn.disabled = true;
+    errorEl.style.display = 'none';
+    fetch('/api/signup/membership', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        company: d.company, address: d.address, vat: d.vat, contact: d.contact,
+        mobile: d.mobile, email: d.email, username: d.username, plan: d.plan, password: d.password,
+        acceptance: acceptancePayload()
+      })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'Request failed');
+      });
+    }).then(function () {
+      var rec = saveSignup(d, 'membership');
+      localStorage.setItem('easyflow-pending-payment', rec.id);
+      window.location.href = '/payment.html?id=' + encodeURIComponent(rec.id);
+    }).catch(function (err) {
+      btn.disabled = false;
+      showError('Could not save your application: ' + err.message);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Layout v3 - Exact Reference Match - Easy Flow</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --primary: #1a1a2e;
+      --primary-dark: #16213e;
+      --accent: #e94560;
+      --secondary: #333;
+      --muted: #666;
+      --border: #ddd;
+      --light-bg: #f8f9fa;
+      --white: #ffffff;
+      --success: #28a745;
+      --danger: #dc3545;
+    }
+
+    body {
+      font-family: 'Sarabun', 'Kanit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: var(--secondary);
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap');
+
+    .preview-container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .preview-header {
+      text-align: center;
+      margin-bottom: 30px;
+      padding: 20px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(26, 26, 46, 0.3);
+    }
+
+    .preview-header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .preview-header p {
+      opacity: 0.9;
+      font-size: 16px;
+    }
+
+    .document-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      background: var(--white);
+      padding: 8px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .doc-tab {
+      padding: 10px 20px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 500;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .doc-tab:hover {
+      background: var(--light-bg);
+      color: var(--primary);
+    }
+
+    .doc-tab.active {
+      background: var(--primary);
+      color: white;
+      box-shadow: 0 2px 8px rgba(26, 26, 46, 0.3);
+    }
+
+    .document-preview {
+      background: var(--white);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 600px;
+    }
+
+    .print-toolbar {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      padding: 16px;
+      background: #f8f9fa;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 14px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .btn-outline {
+      background: var(--white);
+      border-color: var(--border);
+      color: var(--secondary);
+    }
+
+    .btn-outline:hover {
+      background: var(--light-bg);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #218838;
+    }
+
+    /* Document Layout v3 - Exact Reference Match */
+    .document-v3 {
+      padding: 40px 50px;
+      max-width: 800px;
+      margin: 0 auto;
+      font-family: 'Sarabun', sans-serif;
+    }
+
+    /* ===== COMPANY NAME HEADER ===== */
+    .v3-company-name {
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: -1px;
+      margin-bottom: 24px;
+      font-family: 'Kanit', sans-serif;
+      text-align: left;
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 12px;
+    }
+
+    /* ===== DOCUMENT TITLE ROW ===== */
+    .v3-doc-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 30px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .v3-doc-title-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .v3-doc-no {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary);
+      font-family: 'Kanit', sans-serif;
+    }
+
+    .v3-doc-date {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .v3-doc-type-badge {
+      background: var(--primary);
+      color: white;
+      padding: 8px 20px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* ===== TWO-COLUMN PARTIES SECTION ===== */
+    .v3-parties-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      margin-bottom: 30px;
+    }
+
+    .v3-party-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .v3-party-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .v3-party-name {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--secondary);
+      margin-bottom: 12px;
+    }
+
+    .v3-party-address {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.8;
+      margin-bottom: 8px;
+    }
+
+    .v3-party-tax {
+      font-size: 13px;
+      color: var(--secondary);
+      font-weight: 500;
+    }
+
+    .v3-supply-info {
+      grid-column: span 2;
+      display: flex;
+      justify-content: space-between;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .v3-supply-item {
+      display: flex;
+      gap: 8px;
+    }
+
+    .v3-supply-label {
+      font-weight: 500;
+      color: var(--secondary);
+    }
+
+    /* ===== ITEMS TABLE ===== */
+    .v3-table-wrapper {
+      margin-bottom: 30px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .v3-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .v3-table thead {
+      background: var(--primary);
+      color: white;
+    }
+
+    .v3-table th {
+      padding: 14px 16px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-right: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .v3-table th:last-child { border-right: none; }
+    .v3-table th:nth-child(1) { width: 55%; }
+    .v3-table th:nth-child(2) { width: 10%; text-align: center; }
+    .v3-table th:nth-child(3) { width: 17%; text-align: right; }
+    .v3-table th:nth-child(4) { width: 18%; text-align: right; }
+
+    .v3-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      border-right: 1px solid var(--border);
+    }
+
+    .v3-table td:last-child { border-right: none; }
+    .v3-table tbody tr:last-child td { border-bottom: none; }
+    .v3-table tbody tr:nth-child(even) { background: #fafafa; }
+
+    .v3-table .item-number { font-weight: 600; color: var(--primary); }
+    .v3-table .item-desc { font-weight: 500; color: var(--secondary); line-height: 1.5; }
+    .v3-table .text-center { text-align: center; }
+    .v3-table .text-end { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+
+    /* ===== TERMS & CONDITIONS ===== */
+    .v3-terms-section {
+      margin-bottom: 24px;
+    }
+
+    .v3-section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .v3-terms-list {
+      font-size: 13px;
+      color: var(--secondary);
+      line-height: 1.8;
+      padding-left: 20px;
+    }
+
+    .v3-terms-list li { margin-bottom: 8px; }
+
+    /* ===== ADDITIONAL NOTES ===== */
+    .v3-notes-section {
+      margin-bottom: 24px;
+    }
+
+    .v3-notes-content {
+      font-size: 13px;
+      color: var(--secondary);
+      line-height: 1.8;
+    }
+
+    .v3-notes-content p { margin-bottom: 8px; }
+
+    /* ===== TOTALS ROW (Right-aligned, inline) ===== */
+    .v3-totals-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 40px;
+      margin-bottom: 24px;
+      padding: 16px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .v3-total-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      min-width: 160px;
+    }
+
+    .v3-total-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .v3-total-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--secondary);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      width: 100%;
+    }
+
+    .v3-total-item.discount .v3-total-value { color: var(--danger); }
+    .v3-total-item.total .v3-total-label { font-size: 14px; color: var(--primary); font-weight: 600; }
+    .v3-total-item.total .v3-total-value { font-size: 20px; font-weight: 700; color: var(--primary); }
+
+    /* ===== AMOUNT IN WORDS ===== */
+    .v3-amount-words {
+      margin-bottom: 30px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .v3-amount-words-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .v3-amount-words-text {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--primary);
+      line-height: 1.6;
+    }
+
+    /* ===== CONTACT FOOTER ===== */
+    .v3-contact-footer {
+      margin-bottom: 30px;
+      padding-top: 16px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    .v3-contact-footer strong { color: var(--secondary); }
+
+    /* ===== SIGNATURE ===== */
+    .v3-signature {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .v3-signature-line {
+      width: 200px;
+      height: 1.5px;
+      background: linear-gradient(90deg, var(--border), var(--secondary), var(--border));
+      margin-bottom: 8px;
+    }
+
+    .v3-signature-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--secondary);
+    }
+
+    .v3-signature-title {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* ===== VARIANTS ===== */
+    /* Quotation - Primary (Dark Blue) */
+    .doc-v3-quotation .v3-company-name { color: #1a1a2e; border-bottom-color: #1a1a2e; }
+    .doc-v3-quotation .v3-doc-no { color: #1a1a2e; }
+    .doc-v3-quotation .v3-doc-type-badge { background: #1a1a2e; }
+    .doc-v3-quotation .v3-party-title { color: #1a1a2e; }
+    .v3-item-number { color: #1a1a2e; }
+    .doc-v3-quotation .v3-table thead { background: #1a1a2e; }
+    .doc-v3-quotation .v3-section-title { color: #1a1a2e; }
+    .doc-v3-quotation .v3-total-item.total .v3-total-label,
+    .doc-v3-quotation .v3-total-item.total .v3-total-value,
+    .doc-v3-quotation .v3-amount-words-text { color: #1a1a2e; }
+
+    /* Invoice - Blue */
+    .doc-v3-invoice .v3-company-name { color: #2563eb; border-bottom-color: #2563eb; }
+    .doc-v3-invoice .v3-doc-no { color: #2563eb; }
+    .doc-v3-invoice .v3-doc-type-badge { background: #2563eb; }
+    .doc-v3-invoice .v3-party-title { color: #2563eb; }
+    .doc-v3-invoice .v3-item-number { color: #2563eb; }
+    .doc-v3-invoice .v3-table thead { background: #2563eb; }
+    .doc-v3-invoice .v3-section-title { color: #2563eb; }
+    .doc-v3-invoice .v3-total-item.total .v3-total-label,
+    .doc-v3-invoice .v3-total-item.total .v3-total-value,
+    .doc-v3-invoice .v3-amount-words-text { color: #2563eb; }
+
+    /* Receipt - Orange */
+    .doc-v3-receipt .v3-company-name { color: #ea580c; border-bottom-color: #ea580c; }
+    .doc-v3-receipt .v3-doc-no { color: #ea580c; }
+    .doc-v3-receipt .v3-doc-type-badge { background: #ea580c; }
+    .doc-v3-receipt .v3-party-title { color: #ea580c; }
+    .doc-v3-receipt .v3-item-number { color: #ea580c; }
+    .doc-v3-receipt .v3-table thead { background: #ea580c; }
+    .doc-v3-receipt .v3-section-title { color: #ea580c; }
+    .doc-v3-receipt .v3-total-item.total .v3-total-label,
+    .doc-v3-receipt .v3-total-item.total .v3-total-value,
+    .doc-v3-receipt .v3-amount-words-text { color: #ea580c; }
+
+    /* Credit Note - Red */
+    .doc-v3-credit .v3-company-name { color: #dc2626; border-bottom-color: #dc2626; }
+    .doc-v3-credit .v3-doc-no { color: #dc2626; }
+    .doc-v3-credit .v3-doc-type-badge { background: #dc2626; }
+    .doc-v3-credit .v3-party-title { color: #dc2626; }
+    .doc-v3-credit .v3-item-number { color: #dc2626; }
+    .doc-v3-credit .v3-table thead { background: #dc2626; }
+    .doc-v3-credit .v3-section-title { color: #dc2626; }
+    .doc-v3-credit .v3-total-item.total .v3-total-label,
+    .doc-v3-credit .v3-total-item.total .v3-total-value,
+    .doc-v3-credit .v3-amount-words-text { color: #dc2626; }
+
+    /* Debit Note - Purple */
+    .doc-v3-debit .v3-company-name { color: #9333ea; border-bottom-color: #9333ea; }
+    .doc-v3-debit .v3-doc-no { color: #9333ea; }
+    .doc-v3-debit .v3-doc-type-badge { background: #9333ea; }
+    .doc-v3-debit .v3-party-title { color: #9333ea; }
+    .doc-v3-debit .v3-item-number { color: #9333ea; }
+    .doc-v3-debit .v3-table thead { background: #9333ea; }
+    .doc-v3-debit .v3-section-title { color: #9333ea; }
+    .doc-v3-debit .v3-total-item.total .v3-total-label,
+    .doc-v3-debit .v3-total-item.total .v3-total-value,
+    .doc-v3-debit .v3-amount-words-text { color: #9333ea; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .document-v3 { padding: 20px; }
+      .v3-parties-row { grid-template-columns: 1fr; gap: 20px; }
+      .v3-supply-info { flex-direction: column; gap: 8px; }
+      .v3-totals-row { flex-direction: column; gap: 12px; align-items: flex-end; }
+      .v3-total-item { width: 100%; }
+    }
+
+    @media print {
+      body { background: white; padding: 0; }
+      .preview-header, .document-tabs, .print-toolbar { display: none !important; }
+      .document-preview { box-shadow: none; border-radius: 0; }
+      .document-v3 { padding: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-container">
+    <div class="preview-header">
+      <h1>📋 Document Layout v3 - Exact Reference Match</h1>
+      <p>Matching the FOOBAR LABS reference image exactly</p>
+    </div>
+
+    <div class="document-tabs" role="tablist">
+      <button class="doc-tab active" role="tab" data-doc="quotation" onclick="switchDoc('quotation')">📋 Quotation</button>
+      <button class="doc-tab" role="tab" data-doc="invoice" onclick="switchDoc('invoice')">🧾 Invoice</button>
+      <button class="doc-tab" role="tab" data-doc="receipt" onclick="switchDoc('receipt')">💰 Receipt</button>
+      <button class="doc-tab" role="tab" data-doc="credit" onclick="switchDoc('credit')">📉 Credit Note</button>
+      <button class="doc-tab" role="tab" data-doc="debit" onclick="switchDoc('debit')">📈 Debit Note</button>
+    </div>
+
+    <div class="document-preview">
+      <div class="print-toolbar no-print">
+        <button class="btn btn-outline" onclick="goBack()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
+          </svg>
+          Back
+        </button>
+        <button class="btn btn-success" onclick="printDoc()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          Print Document
+        </button>
+      </div>
+
+      <!-- QUOTATION - Exact Reference Match -->
+      <div class="document-v3 doc-v3-quotation" id="doc-v3-quotation" style="display: block;">
+        <!-- Company Name Header -->
+        <div class="v3-company-name">EASY FLOW</div>
+
+        <!-- Document Title Row -->
+        <div class="v3-doc-title-row">
+          <div class="v3-doc-title-left">
+            <div class="v3-doc-no">Quotation QT-2026-00123</div>
+            <div class="v3-doc-date">Quotation Date: 15 December 2026</div>
+          </div>
+          <div class="v3-doc-type-badge">Quotation</div>
+        </div>
+
+        <!-- Two-Column Parties Section -->
+        <div class="v3-parties-row">
+          <!-- Quotation BY (Seller) -->
+          <div class="v3-party-block">
+            <div class="v3-party-title">Quotation by</div>
+            <div class="v3-party-name">EASY FLOW CO., LTD.</div>
+            <div class="v3-party-address">
+              99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย<br>
+              เขตคลองเตย กรุงเทพมหานคร 10110<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+          </div>
+
+          <!-- Quotation TO (Customer) -->
+          <div class="v3-party-block">
+            <div class="v3-party-title">Quotation to</div>
+            <div class="v3-party-name">บริษัท เอบีซี จำกัด (มหาชน)</div>
+            <div class="v3-party-address">
+              123 ถนนรัชดาภิเษก แขวงดินแดง<br>
+              เขตดินแดง กรุงเทพมหานคร 10400<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0107547000987</div>
+          </div>
+
+          <!-- Place of Supply -->
+          <div class="v3-supply-info">
+            <div class="v3-supply-item"><span class="v3-supply-label">Place of Supply:</span> กรุงเทพมหานคร</div>
+            <div class="v3-supply-item"><span class="v3-supply-label">Country of Supply:</span> ประเทศไทย</div>
+          </div>
+        </div>
+
+        <!-- Items Table -->
+        <div class="v3-table-wrapper">
+          <table class="v3-table">
+            <thead>
+              <tr>
+                <th>Item # / Item Description</th>
+                <th class="text-center">Qty</th>
+                <th class="text-end">Rate</th>
+                <th class="text-end">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <span class="item-number">1.</span>
+                  <span class="item-desc">ซอฟต์แวร์จัดการบัญชี Easy Flow Pro</span>
+                </td>
+                <td class="text-center">1</td>
+                <td class="text-end">45,000.00</td>
+                <td class="text-end">45,000.00</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="item-number">2.</span>
+                  <span class="item-desc">บริการติดตั้งและฝึกอบรมพนักงาน (2 วัน)</span>
+                </td>
+                <td class="text-center">1</td>
+                <td class="text-end">15,000.00</td>
+                <td class="text-end">15,000.00</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="item-number">3.</span>
+                  <span class="item-desc">สัญญาบำรุงรักษารายปี (Year 1)</span>
+                </td>
+                <td class="text-center">1</td>
+                <td class="text-end">8,000.00</td>
+                <td class="text-end">8,000.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Terms and Conditions -->
+        <div class="v3-terms-section">
+          <div class="v3-section-title">Terms and Conditions</div>
+          <ol class="v3-terms-list">
+            <li>ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม 7% (VAT Exclusive)</li>
+            <li>ใบเสนอราคานี้มีอายุ 30 วัน นับจากวันที่ออกเอกสาร</li>
+            <li>การชำระเงิน: โอนเงินภายใน 30 วัน (Net 30) หลังจากได้รับใบแจ้งหนี้</li>
+            <li>การติดตั้งและฝึกอบรมจะดำเนินการภายใน 14 วันหลังจากได้รับใบสั่งซื้อ</li>
+            <li>สัญญาบำรุงรักษาครอบคลุมการอัปเดตซอฟต์แวร์และสนับสนุนทางเทคนิค</li>
+          </ol>
+        </div>
+
+        <!-- Additional Notes -->
+        <div class="v3-notes-section">
+          <div class="v3-section-title">Additional Notes</div>
+          <div class="v3-notes-content">
+            <p>เรายินดีเป็นอย่างยิ่งที่ได้มีโอกาสเสนอโซลูชันครบวงจรสำหรับการจัดการบัญชีและการเงินขององค์กรท่าน</p>
+            <p>โซลูชัน Easy Flow Pro ถูกพัฒนาขึ้นเพื่อตอบสนองความต้องการของธุรกิจไทย โดยเฉพาะเรื่องภาษี บัญชี และรายงานทางการเงินที่สอดคล้องกับกฎหมายไทย</p>
+            <p>หากมีข้อสงสัยหรือต้องการข้อมูลเพิ่มเติม สามารถติดต่อได้ที่:</p>
+            <p><strong>อีเมล:</strong> sales@easyflow.co.th | <strong>โทร:</strong> 02-123-4567</p>
+          </div>
+        </div>
+
+        <!-- Totals Row (Right-aligned inline) -->
+        <div class="v3-totals-row">
+          <div class="v3-total-item">
+            <span class="v3-total-label">Sub Total</span>
+            <span class="v3-total-value">68,000.00</span>
+          </div>
+          <div class="v3-total-item discount">
+            <span class="v3-total-label">Discount(5%)</span>
+            <span class="v3-total-value">-3,400.00</span>
+          </div>
+          <div class="v3-total-item total">
+            <span class="v3-total-label">Total</span>
+            <span class="v3-total-value">64,600.00</span>
+          </div>
+        </div>
+
+        <!-- VAT Row (separate) -->
+        <div class="v3-totals-row" style="border-top: none; margin-top: -16px;">
+          <div class="v3-total-item" style="visibility: hidden;">
+            <span class="v3-total-label">Sub Total</span>
+            <span class="v3-total-value">68,000.00</span>
+          </div>
+          <div class="v3-total-item discount">
+            <span class="v3-total-label">VAT (7%)</span>
+            <span class="v3-total-value" style="color: #1a1a2e;">4,522.00</span>
+          </div>
+          <div class="v3-total-item total">
+            <span class="v3-total-label">Grand Total</span>
+            <span class="v3-total-value">69,122.00</span>
+          </div>
+        </div>
+
+        <!-- Amount in Words -->
+        <div class="v3-amount-words">
+          <div class="v3-amount-words-label">Invoice Total (in words)</div>
+          <div class="v3-amount-words-text">หกสิบเอ็ดพันหนึ่งร้อยยี่สิบสองบาทถ้วน</div>
+        </div>
+
+        <!-- Contact Footer -->
+        <div class="v3-contact-footer">
+          For any enquiries, email us on <strong>info@easyflow.co.th</strong> or call us <strong>02-123-4567</strong>
+        </div>
+
+        <!-- Signature -->
+        <div class="v3-signature">
+          <div class="v3-signature-line"></div>
+          <div class="v3-signature-name">Authorized Signature</div>
+          <div class="v3-signature-title">EASY FLOW CO., LTD.</div>
+        </div>
+      </div>
+
+      <!-- INVOICE -->
+      <div class="document-v3 doc-v3-invoice" id="doc-v3-invoice" style="display: none;">
+        <div class="v3-company-name">EASY FLOW</div>
+        <div class="v3-doc-title-row">
+          <div class="v3-doc-title-left">
+            <div class="v3-doc-no">Invoice INV-2026-00456</div>
+            <div class="v3-doc-date">Invoice Date: 15 December 2026 | Due Date: 14 January 2027</div>
+          </div>
+          <div class="v3-doc-type-badge">Tax Invoice</div>
+        </div>
+        <div class="v3-parties-row">
+          <div class="v3-party-block">
+            <div class="v3-party-title">Invoice by</div>
+            <div class="v3-party-name">EASY FLOW CO., LTD.</div>
+            <div class="v3-party-address">
+              99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย<br>
+              เขตคลองเตย กรุงเทพมหานคร 10110<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+          </div>
+          <div class="v3-party-block">
+            <div class="v3-party-title">Invoice to</div>
+            <div class="v3-party-name">บริษัท เอบีซี จำกัด (มหาชน)</div>
+            <div class="v3-party-address">
+              123 ถนนรัชดาภิเษก แขวงดินแดง<br>
+              เขตดินแดง กรุงเทพมหานคร 10400<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0107547000987</div>
+          </div>
+          <div class="v3-supply-info">
+            <div class="v3-supply-item"><span class="v3-supply-label">Place of Supply:</span> กรุงเทพมหานคร</div>
+            <div class="v3-supply-item"><span class="v3-supply-label">Country of Supply:</span> ประเทศไทย</div>
+          </div>
+        </div>
+        <div class="v3-table-wrapper">
+          <table class="v3-table">
+            <thead>
+              <tr>
+                <th>Item # / Item Description</th>
+                <th class="text-center">Qty</th>
+                <th class="text-end">Rate</th>
+                <th class="text-end">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="item-number">1.</span><span class="item-desc">ซอฟต์แวร์จัดการบัญชี Easy Flow Pro</span></td><td class="text-center">1</td><td class="text-end">45,000.00</td><td class="text-end">45,000.00</td></tr>
+              <tr><td><span class="item-number">2.</span><span class="item-desc">บริการติดตั้งและฝึกอบรมพนักงาน (2 วัน)</span></td><td class="text-center">1</td><td class="text-end">15,000.00</td><td class="text-end">15,000.00</td></tr>
+              <tr><td><span class="item-number">3.</span><span class="item-desc">สัญญาบำรุงรักษารายปี (Year 1)</span></td><td class="text-center">1</td><td class="text-end">8,000.00</td><td class="text-end">8,000.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="v3-terms-section">
+          <div class="v3-section-title">Terms and Conditions</div>
+          <ol class="v3-terms-list">
+            <li>ราคาข้างต้นรวมภาษีมูลค่าเพิ่ม 7% แล้ว (VAT Inclusive)</li>
+            <li>กรุณาชำระเงินภายในวันที่ครบกำหนด 14 มกราคม 2570</li>
+            <li>ชำระผ่านการโอนเงินเข้าบัญชีธนาคารกสิกรไทย สาขาสีลม เลขที่ 123-4-56789-0</li>
+            <li>กรุณาระบุเลขที่ใบแจ้งหนี้ (INV-2026-00456) เมื่อทำการชำระเงิน</li>
+            <li>หากชำระเกินกำหนดจะคิดดอกเบี้ย 1.5% ต่อเดือน</li>
+          </ol>
+        </div>
+        <div class="v3-notes-section">
+          <div class="v3-section-title">Additional Notes</div>
+          <div class="v3-notes-content">
+            <p>ขอบคุณที่ไว้วางใจใช้บริการ Easy Flow</p>
+            <p>ใบกำกับภาษีนี้ออกตามกฎหมายภาษีอากร พ.ศ. 2560</p>
+            <p>สำหรับข้อสงสัย ติดต่อ: billing@easyflow.co.th | 02-123-4567</p>
+          </div>
+        </div>
+        <div class="v3-totals-row">
+          <div class="v3-total-item"><span class="v3-total-label">Sub Total</span><span class="v3-total-value">68,000.00</span></div>
+          <div class="v3-total-item discount"><span class="v3-total-label">Discount(5%)</span><span class="v3-total-value">-3,400.00</span></div>
+          <div class="v3-total-item total"><span class="v3-total-label">Total</span><span class="v3-total-value">64,600.00</span></div>
+        </div>
+        <div class="v3-totals-row" style="border-top: none; margin-top: -16px;">
+          <div class="v3-total-item" style="visibility: hidden;"><span class="v3-total-label">Sub Total</span><span class="v3-total-value">68,000.00</span></div>
+          <div class="v3-total-item discount"><span class="v3-total-label">VAT (7%)</span><span class="v3-total-value" style="color: #2563eb;">4,522.00</span></div>
+          <div class="v3-total-item total"><span class="v3-total-label">Grand Total</span><span class="v3-total-value">69,122.00</span></div>
+        </div>
+        <div class="v3-amount-words">
+          <div class="v3-amount-words-label">Invoice Total (in words)</div>
+          <div class="v3-amount-words-text">หกสิบเอ็ดพันหนึ่งร้อยยี่สิบสองบาทถ้วน</div>
+        </div>
+        <div class="v3-contact-footer">
+          For any enquiries, email us on <strong>billing@easyflow.co.th</strong> or call us <strong>02-123-4567</strong>
+        </div>
+        <div class="v3-signature">
+          <div class="v3-signature-line"></div>
+          <div class="v3-signature-name">Authorized Signature</div>
+          <div class="v3-signature-title">EASY FLOW CO., LTD.</div>
+        </div>
+      </div>
+
+      <!-- RECEIPT -->
+      <div class="document-v3 doc-v3-receipt" id="doc-v3-receipt" style="display: none;">
+        <div class="v3-company-name">EASY FLOW</div>
+        <div class="v3-doc-title-row">
+          <div class="v3-doc-title-left">
+            <div class="v3-doc-no">Receipt RC-2026-00789</div>
+            <div class="v3-doc-date">Receipt Date: 15 January 2027</div>
+          </div>
+          <div class="v3-doc-type-badge">Official Receipt</div>
+        </div>
+        <div class="v3-parties-row">
+          <div class="v3-party-block">
+            <div class="v3-party-title">Receipt by</div>
+            <div class="v3-party-name">EASY FLOW CO., LTD.</div>
+            <div class="v3-party-address">
+              99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย<br>
+              เขตคลองเตย กรุงเทพมหานคร 10110<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+          </div>
+          <div class="v3-party-block">
+            <div class="v3-party-title">Received from</div>
+            <div class="v3-party-name">บริษัท เอบีซี จำกัด (มหาชน)</div>
+            <div class="v3-party-address">
+              123 ถนนรัชดาภิเษก แขวงดินแดง<br>
+              เขตดินแดง กรุงเทพมหานคร 10400<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0107547000987</div>
+          </div>
+          <div class="v3-supply-info">
+            <div class="v3-supply-item"><span class="v3-supply-label">Payment Method:</span> Bank Transfer</div>
+            <div class="v3-supply-item"><span class="v3-supply-label">Ref Invoice:</span> INV-2026-00456</div>
+          </div>
+        </div>
+        <div class="v3-table-wrapper">
+          <table class="v3-table">
+            <thead>
+              <tr>
+                <th>Item # / Item Description</th>
+                <th class="text-center">Qty</th>
+                <th class="text-end">Rate</th>
+                <th class="text-end">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="item-number">1.</span><span class="item-desc">ชำระเงินตามใบแจ้งหนี้ INV-2026-00456</span></td><td class="text-center">1</td><td class="text-end">69,122.00</td><td class="text-end">69,122.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="v3-terms-section">
+          <div class="v3-section-title">Terms and Conditions</div>
+          <ol class="v3-terms-list">
+            <li>ได้รับชำระครบถ้วนตามใบแจ้งหนี้ INV-2026-00456</li>
+            <li>ใบเสร็จนี้เป็นหลักฐานการชำระเงินที่ถูกต้องตามกฎหมาย</li>
+            <li>หากพบข้อผิดพลาด กรุณาติดต่อภายใน 7 วันทำการ</li>
+          </ol>
+        </div>
+        <div class="v3-notes-section">
+          <div class="v3-section-title">Additional Notes</div>
+          <div class="v3-notes-content">
+            <p>ขอแสดงความขอบคุณสำหรับการชำระเงิน准ทันเวลา</p>
+            <p>ธนาคารปลายทาง: กสิกรไทย สาขาสีลม | เลขที่บัญชี: 123-4-56789-0</p>
+            <p>เลขที่สลิปโอน: TRF25700115001234</p>
+          </div>
+        </div>
+        <div class="v3-totals-row">
+          <div class="v3-total-item" style="visibility: hidden;"><span class="v3-total-label">Sub Total</span><span class="v3-total-value">0.00</span></div>
+          <div class="v3-total-item" style="visibility: hidden;"><span class="v3-total-label">Discount</span><span class="v3-total-value">0.00</span></div>
+          <div class="v3-total-item total"><span class="v3-total-label">Amount Received</span><span class="v3-total-value">69,122.00</span></div>
+        </div>
+        <div class="v3-amount-words">
+          <div class="v3-amount-words-label">Amount Received (in words)</div>
+          <div class="v3-amount-words-text">หกสิบเอ็ดพันหนึ่งร้อยยี่สิบสองบาทถ้วน</div>
+        </div>
+        <div class="v3-contact-footer">
+          For any enquiries, email us on <strong>billing@easyflow.co.th</strong> or call us <strong>02-123-4567</strong>
+        </div>
+        <div class="v3-signature">
+          <div class="v3-signature-line"></div>
+          <div class="v3-signature-name">Authorized Signature</div>
+          <div class="v3-signature-title">EASY FLOW CO., LTD.</div>
+        </div>
+      </div>
+
+      <!-- CREDIT NOTE -->
+      <div class="document-v3 doc-v3-credit" id="doc-v3-credit" style="display: none;">
+        <div class="v3-company-name">EASY FLOW</div>
+        <div class="v3-doc-title-row">
+          <div class="v3-doc-title-left">
+            <div class="v3-doc-no">Credit Note CN-2026-00045</div>
+            <div class="v3-doc-date">Date: 20 January 2027</div>
+          </div>
+          <div class="v3-doc-type-badge">Credit Note</div>
+        </div>
+        <div class="v3-parties-row">
+          <div class="v3-party-block">
+            <div class="v3-party-title">Credit Note by</div>
+            <div class="v3-party-name">EASY FLOW CO., LTD.</div>
+            <div class="v3-party-address">
+              99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย<br>
+              เขตคลองเตย กรุงเทพมหานคร 10110<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+          </div>
+          <div class="v3-party-block">
+            <div class="v3-party-title">Credit Note to</div>
+            <div class="v3-party-name">บริษัท เอบีซี จำกัด (มหาชน)</div>
+            <div class="v3-party-address">
+              123 ถนนรัชดาภิเษก แขวงดินแดง<br>
+              เขตดินแดง กรุงเทพมหานคร 10400<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0107547000987</div>
+          </div>
+          <div class="v3-supply-info">
+            <div class="v3-supply-item"><span class="v3-supply-label">Ref Invoice:</span> INV-2026-00456</div>
+            <div class="v3-supply-item"><span class="v3-supply-label">Reason:</span> Return Goods - Wrong Item</div>
+          </div>
+        </div>
+        <div class="v3-table-wrapper">
+          <table class="v3-table">
+            <thead>
+              <tr>
+                <th>Item # / Item Description</th>
+                <th class="text-center">Qty</th>
+                <th class="text-end">Rate</th>
+                <th class="text-end">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="item-number">1.</span><span class="item-desc">สัญญาบำรุงรักษารายปี (Year 1) - ยกเลิก</span></td><td class="text-center">1</td><td class="text-end">8,000.00</td><td class="text-end">8,000.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="v3-terms-section">
+          <div class="v3-section-title">Terms and Conditions</div>
+          <ol class="v3-terms-list">
+            <li>ออกใบลดหนี้เพื่อยกเลิกสัญญาบำรุงรักษาตามที่ลูกค้าขอ</li>
+            <li>ยอดลดหนี้นี้จะนำไปหักกับใบแจ้งหนี้ครั้งต่อไป</li>
+            <li>ตามกฎหมายภาษีอากร พ.ศ. 2560</li>
+          </ol>
+        </div>
+        <div class="v3-notes-section">
+          <div class="v3-section-title">Additional Notes</div>
+          <div class="v3-notes-content">
+            <p>สินค้า: สัญญาบำรุงรักษารายปี (SV-MAINT-01)</p>
+            <p>เหตุผล: สินค้าไม่ตรงกับรายการสั่งซื้อ</p>
+            <p>ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม 7%</p>
+          </div>
+        </div>
+        <div class="v3-totals-row">
+          <div class="v3-total-item"><span class="v3-total-label">Sub Total</span><span class="v3-total-value">8,000.00</span></div>
+          <div class="v3-total-item" style="visibility: hidden;"><span class="v3-total-label">Discount</span><span class="v3-total-value">0.00</span></div>
+          <div class="v3-total-item total"><span class="v3-total-label">Total</span><span class="v3-total-value">8,000.00</span></div>
+        </div>
+        <div class="v3-totals-row" style="border-top: none; margin-top: -16px;">
+          <div class="v3-total-item" style="visibility: hidden;"><span class="v3-total-label">Sub Total</span><span class="v3-total-value">8,000.00</span></div>
+          <div class="v3-total-item discount"><span class="v3-total-label">VAT (7%)</span><span class="v3-total-value" style="color: #dc2626;">560.00</span></div>
+          <div class="v3-total-item total"><span class="v3-total-label">Credit Total</span><span class="v3-total-value">8,560.00</span></div>
+        </div>
+        <div class="v3-amount-words">
+          <div class="v3-amount-words-label">Credit Amount (in words)</div>
+          <div class="v3-amount-words-text">แปดพันห้าร้อยหกสิบบาทถ้วน</div>
+        </div>
+        <div class="v3-contact-footer">
+          For any enquiries, email us on <strong>billing@easyflow.co.th</strong> or call us <strong>02-123-4567</strong>
+        </div>
+        <div class="v3-signature">
+          <div class="v3-signature-line"></div>
+          <div class="v3-signature-name">Authorized Signature</div>
+          <div class="v3-signature-title">EASY FLOW CO., LTD.</div>
+        </div>
+      </div>
+
+      <!-- DEBIT NOTE -->
+      <div class="document-v3 doc-v3-debit" id="doc-v3-debit" style="display: none;">
+        <div class="v3-company-name">EASY FLOW</div>
+        <div class="v3-doc-title-row">
+          <div class="v3-doc-title-left">
+            <div class="v3-doc-no">Debit Note DB-2026-00012</div>
+            <div class="v3-doc-date">Date: 25 January 2027</div>
+          </div>
+          <div class="v3-doc-type-badge">Debit Note</div>
+        </div>
+        <div class="v3-parties-row">
+          <div class="v3-party-block">
+            <div class="v3-party-title">Debit Note by</div>
+            <div class="v3-party-name">EASY FLOW CO., LTD.</div>
+            <div class="v3-party-address">
+              99/9 หมู่ 9 ถนนสุขุมวิท แขวงคลองเตย<br>
+              เขตคลองเตย กรุงเทพมหานคร 10110<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0105558001234</div>
+          </div>
+          <div class="v3-party-block">
+            <div class="v3-party-title">Debit Note to</div>
+            <div class="v3-party-name">บริษัท เอบีซี จำกัด (มหาชน)</div>
+            <div class="v3-party-address">
+              123 ถนนรัชดาภิเษก แขวงดินแดง<br>
+              เขตดินแดง กรุงเทพมหานคร 10400<br>
+              ประเทศไทย
+            </div>
+            <div class="v3-party-tax">เลขประจำตัวผู้เสียภาษี: 0107547000987</div>
+          </div>
+          <div class="v3-supply-info">
+            <div class="v3-supply-item"><span class="v3-supply-label">Ref Invoice:</span> INV-2026-00456</div>
+            <div class="v3-supply-item"><span class="v3-supply-label">Reason:</span> Additional Service - Advanced Reports Module</div>
+          </div>
+        </div>
+        <div class="v3-table-wrapper">
+          <table class="v3-table">
+            <thead>
+              <tr>
+                <th>Item # / Item Description</th>
+                <th class="text-center">Qty</th>
+                <th class="text-end">Rate</th>
+                <th class="text-end">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="item-number">1.</span><span class="item-desc">โมดูลรายงานขั้นสูง (Advanced Reports Module)</span></td><td class="text-center">1</td><td class="text-end">12,000.00</td><td class="text-end">12,000.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="v3-terms-section">
+          <div class="v3-section-title">Terms and Conditions</div>
+          <ol class="v3-terms-list">
+            <li>ออกใบเพิ่มหนี้สำหรับโมดูลรายงานขั้นสูงที่ลูกค้าขอเพิ่ม</li>
+            <li>ตามสัญญาเพิ่มเติมวันที่ 20 มกราคม 2570</li>
+            <li>ตามกฎหมายภาษีอากร พ.ศ. 2560</li>
+          </ol>
+        </div>
+        <div class="v3-notes-section">
+          <div class="v3-section-title">Additional Notes</div>
+          <div class="v3-notes-content">
+            <p>บริการเพิ่มเติม: โมดูลรายงานขั้นสูง (EF-ADV-RPT)</p>
+            <p>ราคาข้างต้นยังไม่รวมภาษีมูลค่าเพิ่ม 7%</p>
+          </div>
+        </div>
+        <div class="v3-totals-row">
+          <div class="v3-total-item"><span class="v3-total-label">Sub Total</span><span class="v3-total-value">12,000.00</span></div>
+          <div class="v3-total-item" style="visibility: hidden;"><span class="v3-total-label">Discount</span><span class="v3-total-value">0.00</span></div>
+          <div class="v3-total-item total"><span class="v3-total-label">Total</span><span class="v3-total-value">12,000.00</span></div>
+        </div>
+        <div class="v3-totals-row" style="border-top: none; margin-top: -16px;">
+          <div class="v3-total-item" style="visibility: hidden;"><span class="v3-total-label">Sub Total</span><span class="v3-total-value">12,000.00</span></div>
+          <div class="v3-total-item discount"><span class="v3-total-label">VAT (7%)</span><span class="v3-total-value" style="color: #9333ea;">840.00</span></div>
+          <div class="v3-total-item total"><span class="v3-total-label">Debit Total</span><span class="v3-total-value">12,840.00</span></div>
+        </div>
+        <div class="v3-amount-words">
+          <div class="v3-amount-words-label">Debit Amount (in words)</div>
+          <div class="v3-amount-words-text">สิบสองพันแปดร้อยสี่สิบบาทถ้วน</div>
+        </div>
+        <div class="v3-contact-footer">
+          For any enquiries, email us on <strong>billing@easyflow.co.th</strong> or call us <strong>02-123-4567</strong>
+        </div>
+        <div class="v3-signature">
+          <div class="v3-signature-line"></div>
+          <div class="v3-signature-name">Authorized Signature</div>
+          <div class="v3-signature-title">EASY FLOW CO., LTD.</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 30px; padding: 20px; background: var(--white); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+      <h3 style="margin-bottom: 16px; color: var(--secondary);">✅ Layout v3 - Exact Reference Match Checklist</h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Company Name Header</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">Large bold company name at top with underline</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Document Title Row</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">"Quotation QT-00123" left | "Quotation" badge right + Date</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Two-Column Parties</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">"Quotation by" (seller) | "Quotation to" (buyer) with addresses + tax IDs</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Place of Supply</span>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">Full-width row below parties: Place + Country</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Items Table</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">4 columns: "Item #/Description" | Qty | Rate | Amount (numbered items)</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Terms & Notes</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">Separate sections: numbered Terms + paragraph Notes</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Inline Totals Row</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">Right-aligned: Sub Total | Discount(%) | Total | (VAT row below)</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Amount in Words</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">"Invoice Total (in words)" + Thai Baht text</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Contact Footer</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">"For any enquiries, email us on... or call us..."</p>
+        </div>
+        <div style="padding: 12px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #16a34a;">
+          <strong style="color: #16a34a;">✓ Handwritten Signature</strong>
+          <p style="margin-top: 4px; font-size: 13px; color: var(--muted);">Signature line + name + company at bottom</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchDoc(docType) {
+      document.querySelectorAll('.document-v3').forEach(doc => {
+        doc.style.display = 'none';
+      });
+      document.getElementById('doc-v3-' + docType).style.display = 'block';
+      
+      document.querySelectorAll('.doc-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      document.querySelector('.doc-tab[data-doc="' + docType + '"]').classList.add('active');
+    }
+
+    function goBack() {
+      alert('Back to document list');
+    }
+
+    function printDoc() {
+      window.print();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key >= '1' && e.key <= '5') {
+        const docs = ['quotation', 'invoice', 'receipt', 'credit', 'debit'];
+        switchDoc(docs[parseInt(e.key) - 1]);
+      }
+    });
+  </script>
+</body>
+</html>

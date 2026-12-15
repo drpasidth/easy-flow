@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Save, RotateCcw } from 'lucide-react';
 import { DOC_THEMES, getDocThemeColor } from '../utils/docTheme';
+import { DOC_PREFIX_TYPES, PREFIX_PATTERN, docPrefix } from '../utils/docNumbers';
 
 // Company information printed on quotations, sales orders and delivery notes.
 // Saved as a one-item list in SQLite (collection "companySettings").
@@ -20,6 +21,22 @@ function budgetYearPeriod(year, startMonth) {
 }
 
 const budgetKey = (year, startMonth) => `${year}-${Number(startMonth)}`;
+
+// Print layouts shown as thumbnails (images in public/layout-thumbs).
+const PRINT_LAYOUT_OPTIONS = [
+  { key: 'v3', label: 'Modern (v3)', desc: 'Centered header, logo, inline totals', src: '/layout-thumbs/v3.svg' },
+  { key: 'v1', label: 'Classic (v1)', desc: 'Side by side, customer cards, signatures', src: '/layout-thumbs/v1.svg' },
+];
+const PRINT_LAYOUT_DOCS = [
+  { key: 'quotationLayout', label: 'Quotation', fallback: 'v3' },
+  { key: 'invoiceLayout', label: 'Invoice', fallback: 'v3' },
+  { key: 'receiptLayout', label: 'Receipt', fallback: 'v3' },
+  { key: 'creditNoteLayout', label: 'Credit Note', fallback: 'v3' },
+  { key: 'debitNoteLayout', label: 'Debit Note', fallback: 'v3' },
+  { key: 'salesOrderLayout', label: 'Sales Order', fallback: 'v3' },
+  { key: 'purchaseOrderLayout', label: 'Purchase Order', fallback: 'v1' },
+  { key: 'deliveryNoteLayout', label: 'Delivery Note', fallback: 'v1' },
+];
 
 // List of budget years. Falls back to the single budgetYear fields saved by earlier versions.
 function getBudgetYears(form) {
@@ -147,6 +164,17 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       if (seen.has(b.key)) return setError(`ปีงบประมาณ ${b.year} (เริ่ม ${MONTHS[Number(b.startMonth) - 1]}) ซ้ำกัน`);
       seen.add(b.key);
     }
+    // Document number prefixes: blank = default. Must be valid and unique across all document types.
+    const docPrefixes = {};
+    const usedPrefixes = new Map();
+    for (const t of DOC_PREFIX_TYPES) {
+      const value = String(form.docPrefixes?.[t.key] || '').trim().toUpperCase();
+      if (value && !PREFIX_PATTERN.test(value)) return setError(`Prefix ของ ${t.label} ใช้ได้เฉพาะ A-Z, 0-9, "-" และยาวไม่เกิน 10 ตัว`);
+      if (value) docPrefixes[t.key] = value;
+      const effective = docPrefix({ docPrefixes }, t.key);
+      if (usedPrefixes.has(effective)) return setError(`Prefix "${effective}" ของ ${t.label} ซ้ำกับ ${usedPrefixes.get(effective)}`);
+      usedPrefixes.set(effective, t.label);
+    }
     const activeBudget = activeBudgetOf(form);
     const vat = Number(form.vatRate);
     if (form.vatRate === '' || Number.isNaN(vat) || vat < 0) return setError('อัตราภาษีมูลค่าเพิ่มต้องเป็นตัวเลข');
@@ -173,6 +201,7 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       quoEmailSubject: (form.quoEmailSubject || '').trim(),
       emailSignature: (form.emailSignature || '').trim(),
       vatRate: String(form.vatRate).trim(),
+      docPrefixes,
       // Budget years: full list plus the active one (also kept in budgetYear / budgetYearStartMonth).
       budgetYears: budgetList.map(({ year, startMonth }) => ({ year, startMonth: String(Number(startMonth)) })),
       activeBudgetYear: activeBudget.key,
@@ -464,6 +493,33 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       </div>
 
       <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="card-title" style={{ marginBottom: '0.5rem' }}>Document Number Prefixes</div>
+        <div className="meta-line" style={{ marginBottom: '1rem' }}>
+          Prefix put in front of the running number, e.g. QT00001. Leave blank to use the default shown.
+          Applies to new documents only; existing numbers are not changed. Letters, digits and "-", up to 10 characters.
+        </div>
+        <div className="row-2">
+          {DOC_PREFIX_TYPES.map((t) => (
+            <div className="col" key={t.key} style={{ marginBottom: '0.75rem' }}>
+              <label>{t.label} Prefix</label>
+              <input
+                type="text"
+                maxLength={10}
+                value={form.docPrefixes?.[t.key] ?? ''}
+                placeholder={t.fallback}
+                onChange={(e) => {
+                  const value = e.target.value.toUpperCase();
+                  setMessage('');
+                  setForm((prev) => ({ ...prev, docPrefixes: { ...(prev.docPrefixes || {}), [t.key]: value } }));
+                }}
+              />
+              <div className="meta-line">Example: {docPrefix(form, t.key)}00001</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
         <div className="card-title" style={{ marginBottom: '1rem' }}>Print Layout Preferences</div>
         <div className="meta-line" style={{ marginBottom: '1rem' }}>
           Choose the default print layout for each document type. Users can still switch layouts in the print preview.
@@ -471,69 +527,44 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
           <strong>Modern (v3)</strong> - FOOBAR LABS style with centered header, logo, inline totals.<br />
           <strong>Classic (v1)</strong> - Side-by-side header with customer cards and signature blocks.
         </div>
-        <div className="row-2">
-          <div className="col">
-            <label>Quotation Layout</label>
-            <select value={form.quotationLayout || 'v3'} onChange={(e) => set('quotationLayout', e.target.value)}>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-              <option value="v1">Classic (v1) - Side by Side</option>
-            </select>
-          </div>
-          <div className="col">
-            <label>Invoice Layout</label>
-            <select value={form.invoiceLayout || 'v3'} onChange={(e) => set('invoiceLayout', e.target.value)}>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-              <option value="v1">Classic (v1) - Side by Side</option>
-            </select>
-          </div>
-        </div>
-        <div className="row-2" style={{ marginTop: '1rem' }}>
-          <div className="col">
-            <label>Receipt Layout</label>
-            <select value={form.receiptLayout || 'v3'} onChange={(e) => set('receiptLayout', e.target.value)}>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-              <option value="v1">Classic (v1) - Side by Side</option>
-            </select>
-          </div>
-          <div className="col">
-            <label>Credit Note Layout</label>
-            <select value={form.creditNoteLayout || 'v3'} onChange={(e) => set('creditNoteLayout', e.target.value)}>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-              <option value="v1">Classic (v1) - Side by Side</option>
-            </select>
-          </div>
-        </div>
-        <div className="row-2" style={{ marginTop: '1rem' }}>
-          <div className="col">
-            <label>Debit Note Layout</label>
-            <select value={form.debitNoteLayout || 'v3'} onChange={(e) => set('debitNoteLayout', e.target.value)}>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-              <option value="v1">Classic (v1) - Side by Side</option>
-            </select>
-          </div>
-          <div className="col">
-            <label>Sales Order Layout</label>
-            <select value={form.salesOrderLayout || 'v3'} onChange={(e) => set('salesOrderLayout', e.target.value)}>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-              <option value="v1">Classic (v1) - Side by Side</option>
-            </select>
-          </div>
-        </div>
-        <div className="row-2" style={{ marginTop: '1rem' }}>
-          <div className="col">
-            <label>Purchase Order Layout</label>
-            <select value={form.purchaseOrderLayout || 'v1'} onChange={(e) => set('purchaseOrderLayout', e.target.value)}>
-              <option value="v1">Classic (v1) - Side by Side (with signature/seal options)</option>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-            </select>
-          </div>
-          <div className="col">
-            <label>Delivery Note Layout</label>
-            <select value={form.deliveryNoteLayout || 'v1'} onChange={(e) => set('deliveryNoteLayout', e.target.value)}>
-              <option value="v1">Classic (v1) - Current Style</option>
-              <option value="v3">Modern (v3) - FOOBAR LABS Style</option>
-            </select>
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+          {PRINT_LAYOUT_DOCS.map(({ key, label, fallback }) => {
+            const current = form[key] || fallback;
+            return (
+              <div key={key}>
+                <label>{label} Layout</label>
+                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                  {PRINT_LAYOUT_OPTIONS.map((opt) => {
+                    const selected = current === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => set(key, opt.key)}
+                        style={{
+                          flex: 1,
+                          padding: 6,
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                          background: 'transparent',
+                          color: 'inherit',
+                          textAlign: 'center',
+                          border: `2px solid ${selected ? (form.accentColor || '#7c3aed') : 'var(--border, #d1d5db)'}`,
+                        }}
+                      >
+                        <img src={opt.src} alt={`${opt.label} layout`} style={{ width: '100%', display: 'block', borderRadius: 4 }} />
+                        <div style={{ fontSize: 13, marginTop: 6, fontWeight: selected ? 600 : 400 }}>
+                          {opt.label}{selected ? ' ✓' : ''}
+                        </div>
+                        <div className="meta-line">{opt.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

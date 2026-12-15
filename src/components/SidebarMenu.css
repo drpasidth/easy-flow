@@ -142,6 +142,11 @@
   margin-top: auto;
   padding: 1rem;
   border-top: 1px solid var(--sidebar-border);
+  /* Keep Admin and Log out visible at the bottom while the menu scrolls. */
+  position: sticky;
+  bottom: 0;
+  background-color: var(--sidebar-bg);
+  z-index: 1;
 }
 
 .sidebar-footer .sidebar-item {

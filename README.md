@@ -40,7 +40,12 @@ easy-flow/
 
 To keep the database somewhere else, set the `EASYFLOW_DB` environment variable to the full file path before starting the server (see Configuration below).
 
-Uploaded and stored documents (for example PO PDFs) are kept in `data/documents/`. Copy that folder too if you are moving an existing installation.
+All media files are kept in the `data/media/` folder, each type in its own sub-folder:
+
+- `data/media/documents/` — sent PDF documents (for example PO PDFs)
+- `data/media/ocr-images/` — photos saved from phones for AI-OCR
+
+Copy the whole `data/media/` folder too if you are moving an existing installation.
 
 ## 4. Start the app
 

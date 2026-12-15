@@ -9,6 +9,7 @@ import JournalList from './components/Journal';
 import FinancialStatements from './components/FinancialStatements';
 import Currencies, { DEFAULT_CURRENCIES } from './components/Currencies';
 import UserManagement from './components/UserManagement';
+import AdminPanel from './components/AdminPanel';
 import { useAuth } from './components/AuthGate';
 import { DEFAULT_USERS, routeModule } from './data/users';
 import { QuotationsList, QuotationForm } from './components/Quotations';
@@ -43,6 +44,7 @@ import Dashboard from './components/Dashboard';
 import ActivityLog from './components/ActivityLog';
 import UserManual from './components/UserManual';
 import { CreditDebitNotesList, CreditDebitNoteForm, CDN_TYPES } from './components/CreditDebitNotes';
+import { docPrefix } from './utils/docNumbers';
 
 const formatCurrency = (n) => Number(n || 0).toLocaleString('en-US', {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -217,7 +219,7 @@ function App() {
       // Keep the invoice link (invoiceNo) so a converted quotation still shows Converted and can be reset after editing.
       setQuotations(quotations.map((q) => (q.id === editingQT.id ? { ...form, id: q.id, no: q.no, invoiceNo: q.invoiceNo || '', soNo: q.soNo || '' } : q)));
     } else {
-      setQuotations([{ ...form, id: Date.now(), no: nextDocNo('QT', quotations) }, ...quotations]);
+      setQuotations([{ ...form, id: Date.now(), no: nextDocNo(docPrefix(company, 'quotation'), quotations) }, ...quotations]);
     }
     setEditingQT(null);
     setView('quotations');
@@ -264,7 +266,7 @@ function App() {
     const inv = {
       ...form,
       id: Date.now(),
-      no: nextDocNo('IV', invoices),
+      no: nextDocNo(docPrefix(company, 'invoice'), invoices),
       quotationNo: qt ? qt.no : '',
       status: 'unpaid',
       receiptNo: '',
@@ -290,7 +292,7 @@ function App() {
     if (!opts && !window.confirm(`ออกใบเสร็จรับเงินจากใบแจ้งหนี้ ${inv.no} ใช่หรือไม่?`)) return;
     const rc = {
       id: Date.now(),
-      no: nextDocNo('RC', receipts),
+      no: nextDocNo(docPrefix(company, 'receipt'), receipts),
       rcdate: opts?.rcdate || formatDate(new Date()),
       method: opts?.method || 'cash',
       invoiceNo: inv.no,
@@ -450,7 +452,7 @@ function App() {
     if (editingCDN) {
       setCreditDebitNotes(creditDebitNotes.map((n) => (n.id === editingCDN.id ? { ...editingCDN, ...rec } : n)));
     } else {
-      const prefix = CDN_TYPES[type].prefix;
+      const prefix = docPrefix(company, type === 'debit' ? 'debitNote' : 'creditNote');
       const sameType = creditDebitNotes.filter((n) => n.type === type);
       setCreditDebitNotes([{ ...rec, id: Date.now(), no: nextDocNo(prefix, sameType), createdAt: new Date().toISOString() }, ...creditDebitNotes]);
     }
@@ -784,7 +786,7 @@ function App() {
     const qt = editingSO ? null : convertingSOQT;
     const so = {
       id: Date.now(),
-      no: nextDocNo('SO', salesOrders),
+      no: nextDocNo(docPrefix(company, 'salesOrder'), salesOrders),
       quotationNo: qt ? qt.no : '',
       sodate: newSO.sodate,
       expectedDate: newSO.expectedDate,
@@ -874,7 +876,7 @@ function App() {
     const so = salesOrders.find((s) => s.no === newDN.soNo);
     const dn = {
       id: Date.now(),
-      no: nextDocNo('DN', deliveryNotes),
+      no: nextDocNo(docPrefix(company, 'deliveryNote'), deliveryNotes),
       dndate: newDN.dndate,
       customerId: newDN.customerId || '',
       customerName: customer ? customer.name : '',
@@ -1590,6 +1592,7 @@ function App() {
           journals={postedJournals}
           onAdd={addAccount}
           onReplaceAll={setAccounts}
+          onResetDefault={() => setAccounts(STANDARD_COA.map((a) => ({ ...a, openingBalance: 0 })))}
           onDelete={(code) => setAccounts((prev) => prev.filter((a) => String(a.code) !== code))}
           onUpdate={(code, patch) => setAccounts((prev) => prev.map((a) => (String(a.code) === code ? { ...a, ...patch } : a)))}
         />;
@@ -1643,13 +1646,18 @@ function App() {
         );
       case 'currencies':
         return <Currencies currencies={currencies} onChange={setCurrencies} />;
-      case 'user_management':
-        if (currentUser?.role !== 'admin') {
+      case 'admin_panel':
+        if (currentUser?.role !== 'admin' && currentUser?.role !== 'superuser') {
           return <div className="page"><div className="card">เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่เข้าหน้านี้ได้</div></div>;
         }
-        return <UserManagement users={users} currentUsername={currentUser?.username} onChange={setUsers} />;
+        return <AdminPanel users={users} currentUsername={currentUser?.username} currentTenantId={currentUser?.tenantId} isSuperuser={currentUser?.role === 'superuser' && !currentUser?.tenantId} onChange={setUsers} />;
+      case 'user_management':
+        if (currentUser?.role !== 'admin' && currentUser?.role !== 'superuser') {
+          return <div className="page"><div className="card">เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่เข้าหน้านี้ได้</div></div>;
+        }
+        return <UserManagement users={users} currentUsername={currentUser?.username} currentTenantId={currentUser?.tenantId} viewerIsSuperuser={currentUser?.role === 'superuser'} onChange={setUsers} />;
       case 'activity_log':
-        if (currentUser?.role !== 'admin') {
+        if (currentUser?.role !== 'admin' && currentUser?.role !== 'superuser') {
           return <div className="page"><div className="card">เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่เข้าหน้านี้ได้</div></div>;
         }
         return <ActivityLog />;
@@ -1697,6 +1705,7 @@ function App() {
           <SidebarMenu
           activeRoute={view}
           onRouteChange={setView}
+          company={company}
           pendingCounts={{ virtual_journals: virtualJournals.length }}
           groupPendingCounts={{ journals: virtualJournals.length }}
           pendingColors={{ virtual_journals: vjBadgeColor, journals: vjBadgeColor }}

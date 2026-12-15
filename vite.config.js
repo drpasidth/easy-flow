@@ -1,6 +1,7 @@
 import os from 'node:os';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { resolve } from 'node:path';
 
 // Private LAN IPv4 addresses of this PC (used to build QR links that phones on the same Wi-Fi can open).
 // VPN addresses (e.g. Tailscale 100.x) are skipped, and 192.168.x.x is listed first.
@@ -32,6 +33,17 @@ const lanAddressPlugin = {
 
 export default defineConfig({
   plugins: [react(), lanAddressPlugin],
+  build: {
+    // Two pages: "/" is the landing page (index.html), "/app.html" is the app (login).
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        app: resolve(import.meta.dirname, 'app.html'),
+        signup: resolve(import.meta.dirname, 'signup.html'),
+        payment: resolve(import.meta.dirname, 'payment.html'),
+      },
+    },
+  },
   server: {
     // Listen on the LAN so a phone can open the QR link (http://<PC-IP>:5173).
     host: true,

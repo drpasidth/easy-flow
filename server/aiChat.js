@@ -43,13 +43,14 @@ function toJournalDraft(payload) {
 }
 
 // Sends the message to n8n and returns { answer, journalDraft }.
-export async function sendChat({ message, page, username, accounts = [] }) {
+export async function sendChat({ message, page, tenantId = '', tenantName = '', username, accounts = [] }) {
   const { url, error } = aiChatConfig();
   if (error) throw Object.assign(new Error(error), { status: 400 });
 
   const payload = {
     message,
     page: page || '',
+    tenant: { id: tenantId, name: tenantName }, // empty id = owner database
     user: { username: username || '' },
     source: 'easy-flow-ai-chat',
     allow_actions: ['journal_draft'],
@@ -80,6 +81,40 @@ export async function sendChat({ message, page, username, accounts = [] }) {
   if (!parsed || typeof parsed !== 'object') parsed = { answer: String(parsed ?? '') };
 
   const journalDraft = toJournalDraft(parsed);
-  const answer = String(parsed.answer || parsed.output || parsed.text || parsed.message || (journalDraft ? journalDraft.description : '') || '').trim();
+  const answer = findAnswerText(parsed) || (journalDraft ? journalDraft.description : '');
+  if (!answer && !journalDraft) {
+    console.warn('[ai-chat] n8n response had no answer text. Raw response:', raw.slice(0, 1000));
+    return { answer: 'ไม่มีคำตอบจาก AI', journalDraft: null };
+  }
   return { answer: answer || 'ไม่มีคำตอบจาก AI', journalDraft };
+}
+
+// Looks for the answer text in the usual n8n shapes: {output}, {json:{...}}, [{json:{...}}],
+// {output:{text}}, {response}, {reply}, or a JSON string containing any of these.
+const ANSWER_KEYS = ['answer', 'output', 'text', 'message', 'response', 'reply', 'content', 'result', 'data', 'body', 'json'];
+function findAnswerText(value, depth = 0) {
+  if (depth > 6 || value == null) return '';
+  if (typeof value === 'string') {
+    const s = value.trim();
+    if ((s.startsWith('{') || s.startsWith('[')) && depth < 6) {
+      try { const inner = findAnswerText(JSON.parse(s), depth + 1); if (inner) return inner; } catch { /* plain text */ }
+    }
+    return s;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const t = findAnswerText(item, depth + 1);
+      if (t) return t;
+    }
+    return '';
+  }
+  if (typeof value === 'object') {
+    for (const key of ANSWER_KEYS) {
+      if (key in value) {
+        const t = findAnswerText(value[key], depth + 1);
+        if (t) return t;
+      }
+    }
+  }
+  return '';
 }

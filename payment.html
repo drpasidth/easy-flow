@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Easy Flow · Payment</title>
+<style>
+  :root { --bg:#fbfaf7; --card:#fff; --ink:#2d3340; --muted:#6b7280; --line:#ebe8e1; --accent:#5b8f7b; --accent-soft:#e6f0ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI","Helvetica Neue",Arial,"Noto Sans Thai",sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:16px 32px; border-bottom:1px solid var(--line); }
+  header a { color:var(--accent); text-decoration:none; font-weight:700; }
+  main { max-width:640px; margin:36px auto; padding:0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:32px; text-align:center; }
+  h1 { margin:0 0 6px; font-size:1.6rem; }
+  .muted { color:var(--muted); }
+  .summary { text-align:left; background:var(--accent-soft); border-radius:12px; padding:16px 20px; margin:22px 0; }
+  .summary div { display:flex; justify-content:space-between; padding:4px 0; }
+  .summary .total { font-weight:700; font-size:1.1rem; border-top:1px solid var(--line); margin-top:8px; padding-top:8px; }
+  #qr { display:inline-block; background:#fff; padding:12px; border-radius:12px; border:1px solid var(--line); }
+  #qr svg { width:260px; height:260px; display:block; }
+  .steps { text-align:left; color:var(--muted); font-size:0.92rem; margin-top:22px; }
+  .error { color:#b42318; display:none; }
+  .ok { color:var(--accent); font-weight:600; display:none; }
+  .upload { margin-top:24px; padding:18px; border:1px dashed var(--line); border-radius:12px; text-align:left; }
+  .upload input[type=file] { margin:6px 0 12px; }
+  .upload p.error { display:none; }
+  .upload p.error.show, .upload p.ok.show { display:block; }
+  .upload .btn { margin-top:4px; }
+  .btn { display:inline-block; margin-top:20px; padding:12px 22px; border-radius:999px; background:var(--accent); color:#fff; text-decoration:none; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">Easy Flow - Easy Life</a>
+  <a href="/">&larr; Home</a>
+</header>
+
+<main>
+  <div class="card">
+    <h1>Membership payment <small class="muted" style="font-weight:400">(ชำระเงินสมาชิก)</small></h1>
+    <p class="muted">Scan the QR code with your banking app (Thai PromptPay).</p>
+
+    <div class="summary" id="summary"></div>
+
+    <div id="qr"></div>
+    <p class="error" id="error">No registration found. Please sign up first.</p>
+
+    <div class="upload" id="uploadBox">
+      <h3 style="margin:0 0 6px;">Send transfer slip <small class="muted" style="font-weight:400">(ส่งสลิปการโอนเงิน)</small></h3>
+      <p class="muted" style="margin:0 0 12px;font-size:0.9rem;">JPG, PNG, WEBP or PDF, up to 5 MB.</p>
+      <input type="file" id="slip" accept="image/jpeg,image/png,image/webp,application/pdf">
+      <br>
+      <button type="button" class="btn" id="sendSlip" style="border:0;cursor:pointer;">Send slip</button>
+      <p class="ok" id="slipOk"></p>
+      <p class="error" id="slipError"></p>
+    </div>
+
+    <div class="steps">
+      <p>1. Open your mobile banking app and choose <b>QR / PromptPay</b>.</p>
+      <p>2. Scan the QR code. The amount is already filled in.</p>
+      <p>3. Confirm the payment, then keep your slip. We will activate your account after we receive it.</p>
+    </div>
+    <a class="btn" href="/">Back to home</a>
+  </div>
+</main>
+
+<!-- QR encoder (QR-code generator library, loaded from a CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+  // ==== SET YOUR PROMPTPAY RECEIVER HERE ====
+  // Thai mobile number or 13-digit tax ID registered with PromptPay.
+  var PROMPTPAY_ID = '0922648640';
+  var PLANS = {
+    yearly:   { label: '4,788 THB / 1 year', amount: 4788 },
+    biennial: { label: '9,000 THB / 2 years', amount: 9000 }
+  };
+
+  // EMVCo / PromptPay payload helpers
+  function tlv(tag, value) {
+    var len = String(value.length).padStart(2, '0');
+    return tag + len + value;
+  }
+  function crc16(str) {
+    var crc = 0xFFFF;
+    for (var i = 0; i < str.length; i++) {
+      crc ^= str.charCodeAt(i) << 8;
+      for (var j = 0; j < 8; j++) {
+        crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+        crc &= 0xFFFF;
+      }
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+  }
+  function promptPayTarget(id) {
+    var clean = id.replace(/[\s-]/g, '');
+    if (/^\d{13}$/.test(clean)) return tlv('02', clean);            // tax ID
+    var intl = '0066' + clean.replace(/^0/, '');                     // mobile
+    return tlv('01', intl);
+  }
+  function buildPayload(id, amount) {
+    var merchant = tlv('00', 'A000000677010111') + promptPayTarget(id);
+    var body = tlv('00', '01') + tlv('01', '12') + tlv('29', merchant) +
+      tlv('53', '764') + tlv('54', amount.toFixed(2)) + tlv('58', 'TH');
+    return body + '6304' + crc16(body + '6304');
+  }
+
+  var params = new URLSearchParams(location.search);
+  var id = params.get('id') || localStorage.getItem('easyflow-pending-payment');
+  var list = JSON.parse(localStorage.getItem('easyflow-signups') || '[]');
+  var rec = list.filter(function (r) { return r.id === id; })[0];
+
+  if (!rec) {
+    document.getElementById('error').style.display = 'block';
+  } else {
+    var plan = PLANS[rec.plan] || PLANS.yearly;
+    document.getElementById('summary').innerHTML =
+      '<div><span>Company</span><span>' + rec.company.replace(/</g, '&lt;') + '</span></div>' +
+      '<div><span>Plan</span><span>' + plan.label + '</span></div>' +
+      '<div class="total"><span>Amount to pay</span><span>' + plan.amount.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' THB</span></div>';
+    var qr = qrcode(0, 'M');
+    qr.addData(buildPayload(PROMPTPAY_ID, plan.amount));
+    qr.make();
+    document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0 });
+
+    // Transfer slip upload
+    var sendBtn = document.getElementById('sendSlip');
+    sendBtn.addEventListener('click', function () {
+      var okEl = document.getElementById('slipOk');
+      var errEl = document.getElementById('slipError');
+      okEl.classList.remove('show'); errEl.classList.remove('show');
+      var file = document.getElementById('slip').files[0];
+      var fail = function (m) { errEl.textContent = m; errEl.classList.add('show'); };
+      if (!file) return fail('Please choose a transfer slip file.');
+      if (file.size > 5 * 1024 * 1024) return fail('File is larger than 5 MB.');
+      var reader = new FileReader();
+      reader.onload = function () {
+        var base64 = String(reader.result).split(',')[1];
+        sendBtn.disabled = true;
+        fetch('/api/signup/slip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            company: rec.company, username: rec.username, email: rec.email, plan: rec.plan,
+            amount: plan.amount, mimeType: file.type, filename: file.name, dataBase64: base64
+          })
+        }).then(function (r) {
+          return r.json().then(function (j) {
+            if (!r.ok) throw new Error(j.error || 'Upload failed');
+          });
+        }).then(function () {
+          okEl.textContent = 'Slip sent. We will check the payment and activate your account by email.';
+          okEl.classList.add('show');
+          document.getElementById('slip').value = '';
+        }).catch(function (e) {
+          fail('Could not send slip: ' + e.message);
+        }).then(function () { sendBtn.disabled = false; });
+      };
+      reader.onerror = function () { fail('Could not read the file.'); };
+      reader.readAsDataURL(file);
+    });
+  }
+</script>
+</body>
+</html>

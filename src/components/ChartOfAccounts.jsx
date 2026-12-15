@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Plus, Upload } from 'lucide-react';
+import { Plus, Upload, RotateCcw } from 'lucide-react';
 import { ACCOUNT_TYPES, SALES_ROLE_LABELS, SALES_POSTING_RULES, isDebitNormal } from '../data/chartOfAccounts';
 import { parseAccountsCsv, mergeAccounts } from '../utils/coaImport';
 import Pagination, { usePagination } from './Pagination';
@@ -103,9 +103,10 @@ function AccountLedgerModal({ acc, journals, balance, onClose }) {
   );
 }
 
-export default function ChartOfAccounts({ accounts, journals = [], onAdd, onReplaceAll, onUpdate, onDelete }) {
+export default function ChartOfAccounts({ accounts, journals = [], onAdd, onReplaceAll, onResetDefault, onUpdate, onDelete }) {
   const { can, user } = useAuth();
   const isSuperuser = user?.role === 'superuser';
+  const isAdmin = isSuperuser || user?.role === 'admin';
   const [ledgerAcc, setLedgerAcc] = useState(null);
   const canCreate = can('accounts', 'create');
   const canEdit = can('accounts', 'edit');
@@ -242,12 +243,38 @@ export default function ChartOfAccounts({ accounts, journals = [], onAdd, onRepl
     setInfo(`นำเข้าสำเร็จ: เพิ่มใหม่ ${added} บัญชี, อัปเดต ${updated} บัญชี`);
   };
 
+  // Admin / superuser: replace the whole chart with the standard default chart (opening balances = 0).
+  // Existing journal entries are kept; only the account list changes.
+  const resetToDefault = () => {
+    const usedCount = journals.length;
+    const ok = window.confirm(
+      'รีเซ็ตผังบัญชีเป็นค่าเริ่มต้น?\n\n' +
+      '- บัญชีทั้งหมดจะถูกแทนที่ด้วยผังบัญชีมาตรฐาน\n' +
+      '- ยอดยกมาของทุกบัญชีจะเป็น 0\n' +
+      '- บัญชีที่ตั้งขึ้นเองจะหายไป\n' +
+      (usedCount ? `- รายการในสมุดรายวัน ${usedCount} รายการจะยังคงอยู่ (อาจอ้างอิงรหัสบัญชีที่ไม่มีแล้ว)\n` : '') +
+      '\nดำเนินการต่อหรือไม่?',
+    );
+    if (!ok) return;
+    onResetDefault();
+    setError('');
+    setImportErrors([]);
+    setInfo('รีเซ็ตผังบัญชีเป็นค่าเริ่มต้นแล้ว');
+    setShowForm(false);
+    setEditing(null);
+  };
+
   return (
     <div className="page">
       <div className="page-header">
         <div className="page-title">Chart of Accounts (ผังบัญชี)</div>
         <div style={{ display: 'flex', gap: 8 }}>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={handleFile} style={{ display: 'none' }} />
+          {isAdmin && onResetDefault && (
+            <button className="btn btn-outline" onClick={resetToDefault} title="แทนที่ผังบัญชีทั้งหมดด้วยค่าเริ่มต้น">
+              <RotateCcw size={18} /> Reset to default
+            </button>
+          )}
           {canCreate && (
             <button className="btn btn-outline" onClick={() => fileRef.current && fileRef.current.click()}>
               <Upload size={18} /> Import CSV

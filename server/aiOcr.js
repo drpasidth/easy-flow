@@ -27,7 +27,7 @@ export async function sendToN8n({ buffer, filename, mimeType, companyId, usernam
   const form = new FormData();
   form.append('source_filename', filename);
   form.append('mime_type', mimeType);
-  form.append('company_id', companyId || 'DEFAULT_TENANT');
+  form.append('company_id', companyId || 'DEFAULT_TENANT'); // tenant id, or DEFAULT_TENANT for the owner
   form.append('request_id', requestId);
   form.append('source', 'easy-flow-ai-ocr');
   form.append('username', username || '');

@@ -128,14 +128,20 @@ const SIDEBAR_GROUPS = [
   },
 ];
 
-const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPendingCounts = {}, pendingColors = {} }) => {
+const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPendingCounts = {}, pendingColors = {}, company = null }) => {
   const { user, can, logout } = useAuth();
+  // Superuser sees an Admin button that opens the admin page (User Management).
+  const isSuperuser = user?.role === 'superuser';
+  const goAdmin = () => onRouteChange('admin_panel');
   const { t, lang, setLang } = useI18n();
+  // Company name and logo from Company Settings (shown at the top of the menu).
+  const companyName = (lang === 'th' ? (company?.name_th || company?.name_en) : (company?.name_en || company?.name_th)) || '';
+  const companyLogo = company?.logoImage || '';
   // Hide admin-only items, and module items the user has no View right for.
   const visibleGroups = SIDEBAR_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
-      (item.route !== 'user_management' || user?.role === 'admin') &&
+      (item.route !== 'user_management' || user?.role === 'admin' || user?.role === 'superuser') &&
       can(routeModule(item.route), 'view')),
   })).filter((group) => group.items.length > 0);
   const isGroupActive = (group) =>
@@ -159,8 +165,45 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
 
   const sidebarWidth = collapsed ? 72 : 260;
 
+  // Tenant name for the logged-in user: the tenant record saved with the same username.
+  const [tenantName, setTenantName] = useState('');
+  useEffect(() => {
+    if (!user?.username) { setTenantName(''); return; }
+    let cancelled = false;
+    fetch('/api/collections/tenants')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (cancelled) return;
+        const list = res?.exists && Array.isArray(res.data) ? res.data : [];
+        const mine = list.find((t) => t.username === user.username);
+        setTenantName(mine?.company || '');
+      })
+      .catch(() => { if (!cancelled) setTenantName(''); });
+    return () => { cancelled = true; };
+  }, [user?.username]);
+
   return (
     <aside className="sidebar-menu" style={{ width: sidebarWidth }}>
+      {(companyName || companyLogo || tenantName) && (
+        <div
+          className="sidebar-company"
+          title={companyName || tenantName}
+          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: collapsed ? '10px 8px 0' : '12px 16px 0', minWidth: 0 }}
+        >
+          {companyLogo && (
+            <img
+              src={companyLogo}
+              alt="Company logo"
+              style={{ width: collapsed ? 40 : 36, height: collapsed ? 40 : 36, objectFit: 'contain', borderRadius: 6, background: '#fff', flexShrink: 0 }}
+            />
+          )}
+          {!collapsed && (
+            <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', wordBreak: 'break-word' }}>
+              {companyName || tenantName}
+            </div>
+          )}
+        </div>
+      )}
       <div className="sidebar-brand">
         {!collapsed && <div className="brand-text">Easy-Flow</div>}
         <div className="brand-actions">
@@ -283,6 +326,18 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
             <div className="sidebar-theme-selector" style={{ padding: '0 1rem 0.5rem' }}>
               <ThemeSelector />
             </div>
+            {isSuperuser && (
+              <div
+                className={`sidebar-item ${activeRoute === 'admin_panel' ? 'active' : ''}`}
+                onClick={goAdmin}
+                tabIndex={0}
+                role="button"
+                onKeyDown={(e) => { if (e.key === 'Enter') goAdmin(); }}
+              >
+                <Users className="sidebar-item-icon" size={14} />
+                Admin
+              </div>
+            )}
             <div
               className="sidebar-item"
               onClick={logout}
@@ -300,6 +355,19 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
             <div className="sidebar-theme-selector" style={{ padding: '0.5rem 0.25rem' }}>
               <ThemeSelector compact />
             </div>
+            {isSuperuser && (
+              <div
+                className={`sidebar-collapsed-item ${activeRoute === 'admin_panel' ? 'active' : ''}`}
+                onClick={goAdmin}
+                tabIndex={0}
+                role="button"
+                title="Admin"
+                onKeyDown={(e) => { if (e.key === 'Enter') goAdmin(); }}
+              >
+                <Users className="sidebar-collapsed-icon" size={20} />
+                <span className="sidebar-collapsed-label">Admin</span>
+              </div>
+            )}
             <div
               className="sidebar-collapsed-item"
               onClick={logout}

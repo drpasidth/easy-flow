@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import nodemailer from 'nodemailer';
-import { loadCollection, DB_PATH } from './db.js';
+import { loadCollection } from './db.js';
+import { DOCS_DIR } from './media.js';
 
-// Sent PDFs are kept next to the database so they can be opened from the Purchase Orders list.
-export const DOCS_DIR = path.join(path.dirname(DB_PATH), 'documents');
+// Sent PDFs are kept in data/media/documents so they can be opened from the Purchase Orders list.
+export { DOCS_DIR };
 const SAFE_PDF_NAME = /^[A-Za-z0-9._-]+\.pdf$/;
 
 export function readStoredPdf(name) {
@@ -37,6 +38,23 @@ function buildTransport(s) {
 
 function httpError(message, status) {
   return Object.assign(new Error(message), { status });
+}
+
+// Sends a plain email with arbitrary attachments using the Company Settings SMTP.
+// attachments: [{ filename, content: Buffer, contentType }]
+export async function sendPlainEmail({ to, subject, message, attachments = [] }) {
+  const s = getCompanyEmailSettings();
+  const from = String(s.senderEmail || s.smtpUser || '').trim();
+  if (!EMAIL_RE.test(from)) throw httpError('ยังไม่ได้ตั้ง Sender Email ใน Company Settings', 400);
+  const transport = buildTransport(s);
+  const senderName = (s.senderName || s.name_en || s.name_th || '').trim();
+  return transport.sendMail({
+    from: senderName ? { name: senderName, address: from } : from,
+    to,
+    subject,
+    text: message,
+    attachments,
+  });
 }
 
 // payload: { to, from, subject, message, pdfBase64, filename }
