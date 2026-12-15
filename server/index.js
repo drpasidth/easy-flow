@@ -11,6 +11,8 @@ import { OCR_IMAGE_DIR } from './media.js';
 
 const PORT = Number(process.env.PORT || 3003);
 const MAX_BODY = 20 * 1024 * 1024; // 20 MB
+// Messages sent from the sidebar ("Developed by PS Evolution") are emailed here.
+const SUPPORT_EMAIL = 'psevolutionth@gmail.com';
 
 // Tenant Reset clears these (same list as server/reset-to-default.mjs). Contacts, products, users,
 // currencies and company settings are kept.
@@ -445,6 +447,40 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/email/send' && req.method === 'POST') {
       const payload = JSON.parse((await readBody(req)) || '{}');
       return send(res, 200, { ok: true, ...(await sendEmail(payload)) });
+    }
+
+    // Message from the sidebar. It is always saved in the app (collection "supportMessages"),
+    // then emailed to SUPPORT_EMAIL. If the email fails, the message is still kept and the reply says so.
+    if (url.pathname === '/api/support-message' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const name = String(b.name || '').trim().slice(0, 120);
+      const email = String(b.email || '').trim().slice(0, 200);
+      const message = String(b.message || '').trim();
+      if (!message) return send(res, 400, { error: 'Please write a message.' });
+      if (message.length > 5000) return send(res, 400, { error: 'Message is too long (max 5000 characters).' });
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'Your email address is not valid.' });
+
+      const item = {
+        id: `sm-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+        createdAt: new Date().toISOString(),
+        name,
+        email,
+        message,
+        emailed: false,
+        emailError: '',
+      };
+      try {
+        await sendEmail({
+          to: SUPPORT_EMAIL,
+          subject: `Easy Flow message from ${name || email || 'a user'}`,
+          message: [`Name: ${name || '-'}`, `Email: ${email || '-'}`, `Sent: ${item.createdAt}`, '', message].join('\n'),
+        });
+        item.emailed = true;
+      } catch (err) {
+        item.emailError = String(err.message || err).slice(0, 300);
+      }
+      saveCollection('supportMessages', [...loadCollection('supportMessages').data, item]);
+      return send(res, 200, { ok: true, id: item.id, emailed: item.emailed, emailError: item.emailError });
     }
 
     // Login: checks the owner accounts first, then each approved tenant's users.

@@ -4,6 +4,7 @@ import { useAuth } from './AuthGate';
 import { useI18n } from '../i18n/i18n';
 import { routeModule } from '../data/users';
 import ThemeSelector from './ThemeSelector';
+import SupportMessageModal from './SupportMessageModal';
 import './SidebarMenu.css';
 
 const ICONS = {
@@ -165,6 +166,9 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
 
   const sidebarWidth = collapsed ? 72 : 260;
 
+  // Message box opened from the "Developed by PS Evolution" credit at the bottom of the sidebar.
+  const [supportOpen, setSupportOpen] = useState(false);
+
   // Tenant name for the logged-in user: the tenant record saved with the same username.
   const [tenantName, setTenantName] = useState('');
   useEffect(() => {
@@ -183,6 +187,7 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
   }, [user?.username]);
 
   return (
+    <>
     <aside className="sidebar-menu" style={{ width: sidebarWidth }}>
       {(companyName || companyLogo || tenantName) && (
         <div
@@ -349,6 +354,12 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
               <LogOut className="sidebar-item-icon" size={14} />
               {t('Log out')}{user?.username ? ` (${user.username})` : ''}
             </div>
+            <div className="sidebar-credit">
+              <div>Developed by PS Evolution @ Copyright 2027</div>
+              <button type="button" className="sidebar-credit-email" onClick={() => setSupportOpen(true)}>
+                psevolutionth@gmail.com
+              </button>
+            </div>
           </>
         ) : (
           <>
@@ -383,6 +394,10 @@ const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPend
         )}
       </div>
     </aside>
+    {supportOpen && (
+      <SupportMessageModal defaultName={user?.displayName || user?.username || ''} onClose={() => setSupportOpen(false)} />
+    )}
+    </>
   );
 };
 

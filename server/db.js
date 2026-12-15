@@ -36,6 +36,7 @@ export const COLLECTIONS = [
   'legalAcceptances',
   'creditDebitNotes',
   'tenants',
+  'supportMessages',
 ];
 
 const SCHEMA = `
