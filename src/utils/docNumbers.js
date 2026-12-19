@@ -19,3 +19,14 @@ export function docPrefix(company, key) {
   const custom = String(company?.docPrefixes?.[key] || '').trim().toUpperCase();
   return custom || type?.fallback || '';
 }
+
+// Starting number for the running number of a document type (first document gets this number).
+// Blank or invalid = 1. After that the number auto-increases by 1 for each new document.
+export const DOC_START_MAX = 99999999;
+export function parseDocStart(value) {
+  const n = Number(String(value ?? '').trim());
+  return Number.isInteger(n) && n >= 1 && n <= DOC_START_MAX ? n : null;
+}
+export function docStartNumber(company, key) {
+  return parseDocStart(company?.docStartNumbers?.[key]) ?? 1;
+}

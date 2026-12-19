@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Save, RotateCcw } from 'lucide-react';
 import { DOC_THEMES, getDocThemeColor } from '../utils/docTheme';
-import { DOC_PREFIX_TYPES, PREFIX_PATTERN, docPrefix } from '../utils/docNumbers';
+import { DOC_PREFIX_TYPES, PREFIX_PATTERN, DOC_START_MAX, docPrefix, parseDocStart } from '../utils/docNumbers';
 import { setSuperuserCreds } from '../utils/superuserAuth';
 
 // Email parameters: only the superuser can change these (the server enforces it too).
@@ -197,11 +197,18 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
     }
     // Document number prefixes: blank = default. Must be valid and unique across all document types.
     const docPrefixes = {};
+    const docStartNumbers = {};
     const usedPrefixes = new Map();
     for (const t of DOC_PREFIX_TYPES) {
       const value = String(form.docPrefixes?.[t.key] || '').trim().toUpperCase();
       if (value && !PREFIX_PATTERN.test(value)) return setError(`Prefix ของ ${t.label} ใช้ได้เฉพาะ A-Z, 0-9, "-" และยาวไม่เกิน 10 ตัว`);
       if (value) docPrefixes[t.key] = value;
+      const rawStart = String(form.docStartNumbers?.[t.key] ?? '').trim();
+      if (rawStart !== '') {
+        const start = parseDocStart(rawStart);
+        if (start === null) return setError(`เลขเริ่มต้นของ ${t.label} ต้องเป็นจำนวนเต็มตั้งแต่ 1 ถึง ${DOC_START_MAX}`);
+        docStartNumbers[t.key] = start;
+      }
       const effective = docPrefix({ docPrefixes }, t.key);
       if (usedPrefixes.has(effective)) return setError(`Prefix "${effective}" ของ ${t.label} ซ้ำกับ ${usedPrefixes.get(effective)}`);
       usedPrefixes.set(effective, t.label);
@@ -214,6 +221,7 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
     const emailOk = await confirmEmailChange();
     onSave({
       ...form,
+      docStartNumbers,
       name_th: form.name_th.trim(),
       name_en: (form.name_en || '').trim(),
       address_th: (form.address_th || '').trim(),
@@ -530,10 +538,13 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       </div>
 
       <div className="card" style={{ marginTop: '1rem' }}>
-        <div className="card-title" style={{ marginBottom: '0.5rem' }}>Document Number Prefixes</div>
+        <div className="card-title" style={{ marginBottom: '0.5rem' }}>Document Numbering</div>
         <div className="meta-line" style={{ marginBottom: '1rem' }}>
-          Prefix put in front of the running number, e.g. QT00001. Leave blank to use the default shown.
-          Applies to new documents only; existing numbers are not changed. Letters, digits and "-", up to 10 characters.
+          Prefix and starting number for each document type. The first new document gets the starting number
+          (blank = 1), and each following document increases by 1, e.g. QT00100, QT00101, ...
+          Leave the prefix blank to use the default shown. Applies to new documents only; existing numbers are not changed.
+          If a higher number is already used, the next number goes after it so no number is repeated.
+          Prefix: letters, digits and "-", up to 10 characters.
         </div>
         <div className="row-2">
           {DOC_PREFIX_TYPES.map((t) => (
@@ -550,7 +561,22 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
                   setForm((prev) => ({ ...prev, docPrefixes: { ...(prev.docPrefixes || {}), [t.key]: value } }));
                 }}
               />
-              <div className="meta-line">Example: {docPrefix(form, t.key)}00001</div>
+              <label style={{ marginTop: '0.5rem', display: 'block' }}>{t.label} Starting Number</label>
+              <input
+                type="number"
+                min="1"
+                max={DOC_START_MAX}
+                step="1"
+                value={form.docStartNumbers?.[t.key] ?? ''}
+                placeholder="1"
+                onChange={(e) => {
+                  setMessage('');
+                  setForm((prev) => ({ ...prev, docStartNumbers: { ...(prev.docStartNumbers || {}), [t.key]: e.target.value } }));
+                }}
+              />
+              <div className="meta-line">
+                Next number: {docPrefix(form, t.key)}{String(parseDocStart(form.docStartNumbers?.[t.key]) ?? 1).padStart(5, '0')}
+              </div>
             </div>
           ))}
         </div>

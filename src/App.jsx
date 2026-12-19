@@ -44,7 +44,7 @@ import Dashboard from './components/Dashboard';
 import ActivityLog from './components/ActivityLog';
 import UserManual from './components/UserManual';
 import { CreditDebitNotesList, CreditDebitNoteForm, CDN_TYPES } from './components/CreditDebitNotes';
-import { docPrefix } from './utils/docNumbers';
+import { docPrefix, docStartNumber } from './utils/docNumbers';
 
 const formatCurrency = (n) => Number(n || 0).toLocaleString('en-US', {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -65,12 +65,13 @@ const formatDateTH = (d) => {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear() + 543}`;
 };
 
-const nextDocNo = (prefix, existing) => {
+// Next running number: the highest existing number + 1, but never below the configured starting number.
+const nextDocNo = (prefix, existing, startAt = 1) => {
   const nums = existing.map((e) => {
     const m = String(e.no || '').match(/(\d+)$/);
     return m ? parseInt(m[1], 10) : 0;
   });
-  const next = Math.max(...nums, 0) + 1;
+  const next = Math.max(...nums, startAt - 1, 0) + 1;
   return `${prefix}${String(next).padStart(5, '0')}`;
 };
 
@@ -219,7 +220,7 @@ function App() {
       // Keep the invoice link (invoiceNo) so a converted quotation still shows Converted and can be reset after editing.
       setQuotations(quotations.map((q) => (q.id === editingQT.id ? { ...form, id: q.id, no: q.no, invoiceNo: q.invoiceNo || '', soNo: q.soNo || '' } : q)));
     } else {
-      setQuotations([{ ...form, id: Date.now(), no: nextDocNo(docPrefix(company, 'quotation'), quotations) }, ...quotations]);
+      setQuotations([{ ...form, id: Date.now(), no: nextDocNo(docPrefix(company, 'quotation'), quotations, docStartNumber(company, 'quotation')) }, ...quotations]);
     }
     setEditingQT(null);
     setView('quotations');
@@ -266,7 +267,7 @@ function App() {
     const inv = {
       ...form,
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'invoice'), invoices),
+      no: nextDocNo(docPrefix(company, 'invoice'), invoices, docStartNumber(company, 'invoice')),
       quotationNo: qt ? qt.no : '',
       status: 'unpaid',
       receiptNo: '',
@@ -292,7 +293,7 @@ function App() {
     if (!opts && !window.confirm(`ออกใบเสร็จรับเงินจากใบแจ้งหนี้ ${inv.no} ใช่หรือไม่?`)) return;
     const rc = {
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'receipt'), receipts),
+      no: nextDocNo(docPrefix(company, 'receipt'), receipts, docStartNumber(company, 'receipt')),
       rcdate: opts?.rcdate || formatDate(new Date()),
       method: opts?.method || 'cash',
       invoiceNo: inv.no,
@@ -452,9 +453,10 @@ function App() {
     if (editingCDN) {
       setCreditDebitNotes(creditDebitNotes.map((n) => (n.id === editingCDN.id ? { ...editingCDN, ...rec } : n)));
     } else {
-      const prefix = docPrefix(company, type === 'debit' ? 'debitNote' : 'creditNote');
+      const cdnKey = type === 'debit' ? 'debitNote' : 'creditNote';
+      const prefix = docPrefix(company, cdnKey);
       const sameType = creditDebitNotes.filter((n) => n.type === type);
-      setCreditDebitNotes([{ ...rec, id: Date.now(), no: nextDocNo(prefix, sameType), createdAt: new Date().toISOString() }, ...creditDebitNotes]);
+      setCreditDebitNotes([{ ...rec, id: Date.now(), no: nextDocNo(prefix, sameType, docStartNumber(company, cdnKey)), createdAt: new Date().toISOString() }, ...creditDebitNotes]);
     }
     setEditingCDN(null);
     setView('credit_debit_notes');
@@ -786,7 +788,7 @@ function App() {
     const qt = editingSO ? null : convertingSOQT;
     const so = {
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'salesOrder'), salesOrders),
+      no: nextDocNo(docPrefix(company, 'salesOrder'), salesOrders, docStartNumber(company, 'salesOrder')),
       quotationNo: qt ? qt.no : '',
       sodate: newSO.sodate,
       expectedDate: newSO.expectedDate,
@@ -876,7 +878,7 @@ function App() {
     const so = salesOrders.find((s) => s.no === newDN.soNo);
     const dn = {
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'deliveryNote'), deliveryNotes),
+      no: nextDocNo(docPrefix(company, 'deliveryNote'), deliveryNotes, docStartNumber(company, 'deliveryNote')),
       dndate: newDN.dndate,
       customerId: newDN.customerId || '',
       customerName: customer ? customer.name : '',
