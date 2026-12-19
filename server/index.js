@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { buildDefaultChart } from './defaultChart.js';
 import { COLLECTIONS, DB_PATH, loadCollection, saveCollection, tenantStore, tenantDbExists, tenantDbPath, listTenantDbIds } from './db.js';
 import { sendEmail, sendPlainEmail, readStoredPdf } from './mailer.js';
+import { requestOtp, resetPassword } from './passwordReset.js';
 import { sendToN8n, extractDraft, ocrWebhookConfig, OCR_MAX_BYTES, OCR_ALLOWED_TYPES } from './aiOcr.js';
 import { sendChat, aiChatConfig } from './aiChat.js';
 import { OCR_IMAGE_DIR } from './media.js';
@@ -507,6 +508,16 @@ const server = http.createServer(async (req, res) => {
       }
       saveCollection('supportMessages', [...loadCollection('supportMessages').data, item]);
       return send(res, 200, { ok: true, id: item.id, emailed: item.emailed, emailError: item.emailError });
+    }
+
+    // Forgot password: step 1 checks username + email and emails an OTP; step 2 checks the OTP and sets the new password.
+    if (url.pathname === '/api/auth/forgot/request' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      return send(res, 200, await requestOtp(b));
+    }
+    if (url.pathname === '/api/auth/forgot/reset' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      return send(res, 200, resetPassword(b));
     }
 
     // Login: checks the owner accounts first, then each approved tenant's users.

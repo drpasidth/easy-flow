@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { DEFAULT_USERS, resolvePermissions, can as canOf } from '../data/users';
 import { recordActivities } from '../utils/activityLog';
+import ForgotPassword from './ForgotPassword';
 
 // Client-side only: this keeps the UI gated but is NOT real security.
 // Passwords are stored in the data collection "users" and are readable through the API.
@@ -46,6 +47,8 @@ export default function AuthGate({ children }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [mode, setMode] = useState('login'); // 'login' | 'forgot'
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(!!session);
 
@@ -163,12 +166,22 @@ export default function AuthGate({ children }) {
     return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading...</div>;
   }
 
+  if (!session && mode === 'forgot') {
+    return (
+      <ForgotPassword
+        onBack={() => setMode('login')}
+        onDone={(message) => { setNotice(message); setError(''); setMode('login'); }}
+      />
+    );
+  }
+
   if (!session) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f3ff' }}>
         <form onSubmit={login} className="card" style={{ width: 340, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="card-title" style={{ fontSize: 20, textAlign: 'center' }}>Easy Flow</div>
           <div className="text-muted" style={{ textAlign: 'center', fontSize: 13 }}>เข้าสู่ระบบ</div>
+          {notice && <div style={{ color: '#15803d', fontSize: 13 }}>{notice}</div>}
           <div>
             <label>ชื่อผู้ใช้ (Username)</label>
             <input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} style={{ width: '100%' }} />
@@ -207,6 +220,15 @@ export default function AuthGate({ children }) {
                 )}
               </button>
             </div>
+          </div>
+          <div style={{ textAlign: 'right', marginTop: -6 }}>
+            <button
+              type="button"
+              onClick={() => { setNotice(''); setError(''); setMode('forgot'); }}
+              style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.8, fontSize: 13, padding: 0 }}
+            >
+              ลืมรหัสผ่าน? (Forgot password)
+            </button>
           </div>
           {error && <div style={{ color: '#dc2626', fontSize: 13 }}>{error}</div>}
           <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={busy}>

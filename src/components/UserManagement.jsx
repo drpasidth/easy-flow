@@ -5,7 +5,7 @@ import {
   STAFF_PRESET, READ_ONLY_PRESET, FULL_PRESET, resolvePermissions,
 } from '../data/users';
 
-const EMPTY = { username: '', password: '', displayName: '', role: 'staff', active: true, permissions: STAFF_PRESET };
+const EMPTY = { username: '', password: '', displayName: '', email: '', role: 'staff', active: true, permissions: STAFF_PRESET };
 
 export default function UserManagement({ users, currentUsername, currentTenantId, viewerIsSuperuser = false, onChange }) {
   const [form, setForm] = useState(null); // { mode: 'add'|'edit', id?, ...fields }
@@ -43,6 +43,7 @@ export default function UserManagement({ users, currentUsername, currentTenantId
       username,
       password: form.password,
       displayName: form.displayName.trim() || username,
+      email: String(form.email || '').trim(),
       role: form.role === 'superuser' || form.role === 'admin' ? form.role : 'staff',
       active: !!form.active,
       permissions: form.permissions,
@@ -96,6 +97,10 @@ export default function UserManagement({ users, currentUsername, currentTenantId
             <div>
               <label>ชื่อที่แสดง (Display name)</label>
               <input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
+            </div>
+            <div>
+              <label>อีเมล (Email, ใช้รับ OTP เมื่อลืมรหัสผ่าน)</label>
+              <input type="email" value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
               <label>สิทธิ์ (Role)</label>
