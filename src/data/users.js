@@ -21,6 +21,7 @@ export const MODULES = [
   { key: 'accounts', label: 'Chart of Accounts' },
   { key: 'journals', label: 'Journals' },
   { key: 'currencies', label: 'Currencies' },
+  { key: 'payroll', label: 'Payroll (เงินเดือน)' },
   { key: 'company_settings', label: 'Company Settings' },
 ];
 
@@ -44,6 +45,9 @@ export function routeModule(route) {
   if (route === 'purchase_orders' || route === 'payment_orders' || route === 'payment_receipts' || route === 'cheque_register') return 'purchase_orders';
   // Withholding tax records follow the Account Payables right.
   if (route === 'wht_records') return 'account_payables';
+  // Payroll follows its own right; its settings follow the Company Settings right.
+  if (route === 'payroll') return 'payroll';
+  if (route === 'payroll_settings') return 'company_settings';
   if (route === 'account_payables') return 'account_payables';
   if (route === 'contacts') return 'contacts';
   if (route.startsWith('product') || route === 'inventory_reports') return 'products';

@@ -38,6 +38,9 @@ export const COLLECTIONS = [
   'paymentOrders',
   'whtRecords',
   'incomeReceipts',
+  'payrollEmployees',
+  'payrollRuns',
+  'payrollSettings',
   'tenants',
   'supportMessages',
 ];

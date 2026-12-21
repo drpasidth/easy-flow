@@ -41,6 +41,32 @@ export function buildPaymentOrderLines(order, bankCode, accounts = []) {
   return lines;
 }
 
+// Cash on hand account for payroll and other cash payments.
+export const PAYROLL_CASH_CODE = '1101';
+
+// Payroll payment for one month: VJ
+//   Dr 6001 เงินเดือนและค่าแรง           (gross pay)
+//   Cr 1101 เงินสด หรือ บัญชีธนาคาร        (net pay)
+//   Cr 2160 ภาษีหัก ณ ที่จ่ายค้างจ่าย      (withholding tax, if any)
+//   Cr 2123 ประกันสังคมค้างจ่าย           (employee social security, if any)
+//   Cr 2111 เงินเดือนค้างจ่าย             (other deductions, if any — still owed to the payee)
+export function buildPayrollJournalLines(rows, payCode, accounts = []) {
+  const sum = (k) => round2(rows.reduce((s, r) => s + (Number(r[k]) || 0), 0));
+  const gross = sum('gross');
+  const sso = sum('sso');
+  const wht = sum('taxWithheld');
+  const other = sum('otherDeduction');
+  const net = round2(gross - sso - wht - other);
+  if (!(gross > 0)) throw new Error('ยอดเงินได้รวมต้องมากกว่า 0');
+  if (net < 0) throw new Error('ยอดสุทธิติดลบ — ตรวจสอบภาษี/ประกันสังคม/หักอื่น ๆ');
+  const lines = [{ ...requireAccount(accounts, '6001', 'เงินเดือนและค่าแรง'), debit: gross, credit: 0 }];
+  if (net > 0) lines.push({ ...requireAccount(accounts, payCode, 'เงินสด/เงินฝากธนาคาร'), debit: 0, credit: net });
+  if (wht > 0) lines.push({ ...requireAccount(accounts, '2160', 'ภาษีหัก ณ ที่จ่ายค้างจ่าย'), debit: 0, credit: wht });
+  if (sso > 0) lines.push({ ...requireAccount(accounts, '2123', 'ประกันสังคมค้างจ่าย'), debit: 0, credit: sso });
+  if (other > 0) lines.push({ ...requireAccount(accounts, '2111', 'เงินเดือนค้างจ่าย'), debit: 0, credit: other });
+  return { lines, totals: { gross, sso, wht, other, net } };
+}
+
 // Credit account for each receipt type (the other side of the bank debit).
 export const RECEIPT_CREDIT_CODES = {
   customer: { code: '1110', purpose: 'ลูกหนี้การค้า' },

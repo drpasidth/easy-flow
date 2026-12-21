@@ -31,9 +31,13 @@ import PurchaseOrders from './components/PurchaseOrders';
 import AccountPayables from './components/AccountPayables';
 import PaymentOrders from './components/PaymentOrders';
 import IncomeReceipts, { ChequeRegister } from './components/IncomeReceipts';
+import { buildPayrollJournalLines } from './utils/bankPosting';
 import { buildPaymentOrderLines, buildIncomeReceiptLines, buildChequeReceivedLines, buildChequeClearedLines, buildChequeClearedToReceivableLines } from './utils/bankPosting';
 import WhtRecords from './components/WhtRecords';
-import { whtRecordsFromPaymentOrder, isPaymentOrderRecord } from './utils/wht';
+import { whtRecordsFromPaymentOrder, isPaymentOrderRecord, whtRecordsFromPayroll, isPayrollRecord } from './utils/wht';
+import Payroll from './components/Payroll';
+import PayrollSettings from './components/PayrollSettings';
+import { DEFAULT_PAYROLL_SETTINGS, normalizePayrollSettings } from './utils/payroll';
 import DocCopies from './components/DocCopies';
 import CompanySettings from './components/CompanySettings';
 import { budgetYearRange, BUDGET_DATE_FIELDS, isInBudgetYear } from './utils/budgetYear';
@@ -196,6 +200,76 @@ function App() {
     setWhtRecords((prev) => (prev.some((r) => r.id === rec.id) ? prev.map((r) => (r.id === rec.id ? rec : r)) : [rec, ...prev]));
   };
   const deleteWhtRecord = (id) => setWhtRecords((prev) => prev.filter((r) => r.id !== id));
+
+  // Payroll (เงินเดือน): employees, monthly pay rows and tax settings (Settings > Payroll Settings).
+  const [payrollEmployees, setPayrollEmployees] = usePersistentState('payrollEmployees', []);
+  const [payrollRuns, setPayrollRuns] = usePersistentState('payrollRuns', []);
+  const [payrollSettingsRaw, setPayrollSettings] = usePersistentState('payrollSettings', DEFAULT_PAYROLL_SETTINGS);
+  const payrollSettings = useMemo(() => normalizePayrollSettings(payrollSettingsRaw), [payrollSettingsRaw]);
+  // Pay salary for a month: stages one VJ (Dr salary / Cr cash or bank, WHT payable, SSO payable).
+  // Returns an error message, or null when posted.
+  const paySalaryToVJ = ({ period, rows, date, payCode }) => {
+    if (!rows.length) return 'กรุณาเลือกพนักงานที่จะจ่ายเงินเดือนอย่างน้อย 1 คน';
+    // Duplicate check: an employee code already paid in this month cannot be paid again.
+    const paidThisMonth = new Set(payrollRuns.filter((r) => r.period === period && r.paid).map((r) => String(r.code)));
+    const dupCodes = [...new Set(rows.filter((r) => paidThisMonth.has(String(r.code))).map((r) => r.code))];
+    if (dupCodes.length) return `รหัสพนักงานต่อไปนี้จ่ายแล้วในงวด ${period} ห้ามจ่ายซ้ำ: ${dupCodes.join(', ')}`;
+    // Each batch gets its own VJ ref (PAY-2026-06, PAY-2026-06-2, ...). Rows already paid are never in a batch.
+    let ref = `PAY-${period}`;
+    for (let n = 2; journals.some((j) => j.ref === ref); n++) ref = `PAY-${period}-${n}`;
+    let built;
+    try {
+      built = buildPayrollJournalLines(rows, payCode, chartOfAccounts);
+    } catch (e) {
+      return e.message;
+    }
+    postTransferToVJ({
+      date,
+      ref,
+      description: `จ่ายเงินเดือน ${period} (${rows.length} คน)`,
+      lines: built.lines,
+    });
+    // Mark the month's pay rows as paid (locks editing) and record the withholding tax in Tax > หัก ณ ที่จ่าย.
+    const paidMonth = String(date).slice(0, 7);
+    const paidIds = new Set(rows.map((r) => r.id));
+    setPayrollRuns((prev) => prev.map((r) => (paidIds.has(r.id) && !r.paid ? { ...r, paid: true, paidDate: date, paidMonth } : r)));
+    const withIdCard = rows.map((r) => ({ ...r, idCard: payrollEmployees.find((e) => e.id === r.employeeId)?.idCard || '' }));
+    const newWht = whtRecordsFromPayroll(period, withIdCard, date);
+    const newWhtIds = new Set(newWht.map((r) => r.id));
+    setWhtRecords((prev) => [...prev.filter((r) => !newWhtIds.has(r.id)), ...newWht]);
+    return null;
+  };
+
+  // Reset payroll for one month: removes its pay rows, its unposted payroll VJs and its WHT lines.
+  // Returns an error message, or null when reset. Posted payroll JVs are in the ledger and are not removed.
+  const resetPayrollPeriod = (period) => {
+    const isPayVJ = (j) => j.ref === `PAY-${period}` || String(j.ref || '').startsWith(`PAY-${period}-`);
+    const posted = journals.filter((j) => isPayVJ(j) && j.posted !== false);
+    // A posted payroll JV may be reset only after it has been reversed (its reversal JV has reversalOf = its no).
+    const reversedNos = new Set(journals.filter((j) => j.reversalOf).map((j) => j.reversalOf));
+    const notReversed = posted.filter((j) => !reversedNos.has(j.no));
+    if (notReversed.length) {
+      return `ไม่สามารถ Reset ได้ เพราะมีรายการที่โพสต์ลงสมุดรายวัน (Journals) และยังไม่ได้กลับรายการ: ${notReversed.map((j) => j.no).join(', ')} กรุณากลับรายการ (Reverse) ก่อน`;
+    }
+    // Remove the payroll VJs, the posted originals, and their reversal JVs (each pair nets to zero).
+    const payNos = new Set(posted.map((j) => j.no));
+    setJournals((prev) => prev.filter((j) => !isPayVJ(j) && !(j.reversalOf && payNos.has(j.reversalOf))));
+    setPayrollRuns((prev) => prev.filter((r) => r.period !== period));
+    setWhtRecords((prev) => prev.filter((r) => !isPayrollRecord(r, period)));
+    return null;
+  };
+
+  // Keep Tax > หัก ณ ที่จ่ายในรูปแบบ: every paid payroll row has a WHT record (also for salaries paid before this rule).
+  useEffect(() => {
+    const missing = [];
+    for (const r of payrollRuns) {
+      if (!r.paid) continue;
+      const idCard = payrollEmployees.find((e) => e.id === r.employeeId)?.idCard || '';
+      const [rec] = whtRecordsFromPayroll(r.period, [{ ...r, idCard }], r.paidDate);
+      if (rec && !whtRecords.some((w) => w.id === rec.id)) missing.push(rec);
+    }
+    if (missing.length) setWhtRecords((prev) => [...prev, ...missing]);
+  }, [payrollRuns, payrollEmployees, whtRecords]);
 
   // Receipts (ใบรับเงิน): money received from customers or refunds (retention, other).
   const [incomeReceipts, setIncomeReceipts] = usePersistentState('incomeReceipts', []);
@@ -1634,6 +1708,30 @@ function App() {
             canDelete={can('purchase_orders', 'delete')}
           />
         );
+      case 'payroll':
+        return (
+          <Payroll
+            employees={payrollEmployees}
+            setEmployees={setPayrollEmployees}
+            runs={payrollRuns}
+            setRuns={setPayrollRuns}
+            settings={payrollSettings}
+            accounts={chartOfAccounts}
+            onPaySalary={paySalaryToVJ}
+            onResetPeriod={resetPayrollPeriod}
+            canCreate={can('payroll', 'create')}
+            canEdit={can('payroll', 'edit')}
+            canDelete={can('payroll', 'delete')}
+          />
+        );
+      case 'payroll_settings':
+        return (
+          <PayrollSettings
+            settings={payrollSettings}
+            onSave={(s) => setPayrollSettings(normalizePayrollSettings(s))}
+            canEdit={can('company_settings', 'edit')}
+          />
+        );
       case 'wht_records':
         return (
           <WhtRecords
@@ -2000,7 +2098,7 @@ function App() {
           <main className="app-main">
             {!/_print$/.test(view) && <AiChat accounts={chartOfAccounts} onCreateJournal={saveOcrJournal} />}
             <div className="app-header">
-              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'vat_output_report' ? 'Output VAT Report' : view === 'vat_input_report' ? 'Input VAT Report' : view === 'inventory_reports' ? 'Inventory Reports' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'payment_orders' ? 'Payment Orders (ใบสั่งจ่าย)' : view === 'payment_receipts' ? 'Receipts (ใบรับเงิน)' : view === 'cheque_register' ? 'ทะเบียนเช็ครับ (Cheque Register)' : view === 'wht_records' ? 'Withholding Tax (หัก ณ ที่จ่าย)' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
+              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'vat_output_report' ? 'Output VAT Report' : view === 'vat_input_report' ? 'Input VAT Report' : view === 'inventory_reports' ? 'Inventory Reports' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'payment_orders' ? 'Payment Orders (ใบสั่งจ่าย)' : view === 'payment_receipts' ? 'Receipts (ใบรับเงิน)' : view === 'cheque_register' ? 'ทะเบียนเช็ครับ (Cheque Register)' : view === 'wht_records' ? 'Withholding Tax (หัก ณ ที่จ่าย)' : view === 'payroll' ? 'Payroll (เงินเดือน)' : view === 'payroll_settings' ? 'Payroll Settings' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
             </div>
             {routeModule(view) && !can(routeModule(view), 'view')
               ? <div className="page"><div className="card">{t('You do not have access to this page')}</div></div>

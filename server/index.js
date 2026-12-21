@@ -31,6 +31,7 @@ const TENANT_TRANSACTION_COLLECTIONS = [
   'paymentOrders',
   'whtRecords',
   'incomeReceipts',
+  'payrollRuns',
 ];
 
 // True only for an owner account with role "superuser" and the matching password.
@@ -624,7 +625,7 @@ const server = http.createServer(async (req, res) => {
     const store = tenant && name !== 'sessionSettings' ? tenantStore(tenant.id) : { load: loadCollection, save: saveCollection };
 
     // Scalar settings (e.g. a boolean toggle) are stored as a one-item collection.
-    const SCALAR_COLLECTIONS = ['virtualJournalEnabled', 'sessionSettings'];
+    const SCALAR_COLLECTIONS = ['virtualJournalEnabled', 'sessionSettings', 'payrollSettings'];
     const isScalar = SCALAR_COLLECTIONS.includes(name);
 
     if (req.method === 'GET') {

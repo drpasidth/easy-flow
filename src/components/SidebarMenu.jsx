@@ -54,6 +54,7 @@ const SIDEBAR_GROUPS = [
       { key: 'company_settings', label: 'Company Settings', shortLabel: 'Company', icon: Settings, route: 'company_settings' },
       { key: 'accounts', label: 'Chart of Accounts', shortLabel: 'Accounts', icon: DollarSign, route: 'accounts' },
       { key: 'currencies', label: 'Currencies', shortLabel: 'Currency', icon: DollarSign, route: 'currencies' },
+      { key: 'payroll_settings', label: 'Payroll Settings (ภาษี/ลดหย่อน)', shortLabel: 'Payroll', icon: Settings, route: 'payroll_settings' },
     ],
   },
   {
@@ -107,6 +108,7 @@ const SIDEBAR_GROUPS = [
       { key: 'payment_orders', label: 'Payment Order (ใบสั่งจ่าย)', shortLabel: 'Payment', icon: FileText, route: 'payment_orders' },
       { key: 'payment_receipts', label: 'Receipt (ใบรับเงิน)', shortLabel: 'Receipt', icon: FileText, route: 'payment_receipts' },
       { key: 'cheque_register', label: 'ทะเบียนเช็ครับ (Cheque Register)', shortLabel: 'Cheques', icon: FileText, route: 'cheque_register' },
+      { key: 'payroll', label: 'เงินเดือน (Payroll)', shortLabel: 'Payroll', icon: Users, route: 'payroll' },
     ],
   },
   {

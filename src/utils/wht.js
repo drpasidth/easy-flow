@@ -14,6 +14,7 @@ export const WHT_INCOME_TYPES = [
 ];
 
 export const WHT_FORMS = {
+  pnd1: 'ภ.ง.ด.1 (เงินเดือนพนักงาน)',
   pnd3: 'ภ.ง.ด.3 (บุคคลธรรมดา)',
   pnd53: 'ภ.ง.ด.53 (นิติบุคคล)',
 };
@@ -56,3 +57,34 @@ export function whtRecordsFromPaymentOrder(order) {
 }
 
 export const isPaymentOrderRecord = (rec, orderId) => String(rec.sourceId || '').startsWith(`PY:${orderId}:`);
+
+// Payroll rows of one month -> WHT records (ภ.ง.ด.1, income type 1 = เงินเดือน), one per paid employee.
+// Employees with 0 tax are included too, because ภ.ง.ด.1 reports every employee paid in the period.
+// Created when the salary is paid. sourceId = "PR:<period>:<employeeId>".
+export function whtRecordsFromPayroll(period, rows, payDate) {
+  return rows
+    .map((r) => {
+      const gross = r2(r.gross);
+      const tax = r2(r.taxWithheld);
+      return {
+        id: `PR-${period}-${r.employeeId}`,
+        sourceId: `PR:${period}:${r.employeeId}`,
+        sourceNo: `เงินเดือน ${period}`,
+        formType: 'pnd1',
+        payeeName: r.name || '',
+        payeeTaxId: String(r.idCard || '').replace(/\s/g, ''),
+        payeeAddress: '',
+        payDate,
+        incomeType: '1',
+        incomeDesc: 'เงินเดือน',
+        amountPaid: gross,
+        rate: gross > 0 ? r2((tax / gross) * 100) : 0, // effective rate: progressive tax / gross
+        taxWithheld: tax,
+        condition: '1',
+        certNo: '',
+        note: `เงินเดือนงวด ${period}`,
+      };
+    });
+}
+
+export const isPayrollRecord = (rec, period) => String(rec.sourceId || '').startsWith(`PR:${period}:`);

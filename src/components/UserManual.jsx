@@ -204,7 +204,53 @@ const SECTIONS = [
     ],
   },
   {
-    title: { en: '5. Sales workflow', th: '5. ขั้นตอนการขาย' },
+    title: { en: '5. Payroll', th: '5. เงินเดือน (Payroll)' },
+    topics: [
+      {
+        title: { en: 'Employees and payroll settings', th: 'รายชื่อพนักงานและการตั้งค่าเงินเดือน' },
+        body: {
+          en: 'Employees are kept in the Employees tab of Payroll. Each employee has a code, pay type (monthly or daily), pay rate, social security option, spouse, children and parents for tax deductions, and yearly deductions. Payroll Settings holds the tax and social security rates used in every calculation.',
+          th: 'รายชื่อพนักงานเก็บในแท็บ รายชื่อพนักงาน ของหน้า Payroll แต่ละคนมีรหัส ประเภทการจ่าย (รายเดือนหรือรายวัน) อัตราค่าจ้าง การหักประกันสังคม คู่สมรส บุตร บิดามารดา และค่าลดหย่อนอื่นต่อปี การตั้งค่า Payroll Settings เก็บอัตราภาษีและประกันสังคมที่ใช้ในการคำนวณทุกครั้ง',
+        },
+        steps: {
+          en: ['Open Payroll and choose the Employees tab.', 'Click + Add employee, fill in the details, then Save.', 'Check Payroll Settings if the tax or social security rates have changed.'],
+          th: ['เปิด Payroll แล้วเลือกแท็บ รายชื่อพนักงาน', 'กด + เพิ่มพนักงาน กรอกรายละเอียด แล้ว Save', 'ตรวจสอบ Payroll Settings หากอัตราภาษีหรือประกันสังคมเปลี่ยน'],
+        },
+      },
+      {
+        title: { en: 'Monthly payroll calculation', th: 'การคำนวณเงินเดือนรายเดือน' },
+        body: {
+          en: 'In the monthly tab, choose the month to pay. Click "ดึงพนักงานเข้าเดือนนี้" to add active employees for that month. The program calculates gross pay, social security, withholding tax and net pay for each row. Enter days (daily pay), other income (overtime, bonus) or other deductions in the row, then the row recalculates. Use "คำนวณใหม่" to recalculate all unpaid rows after a rate or employee change.',
+          th: 'ในแท็บคำนวณเงินเดือนรายเดือน ให้เลือกเดือนที่จ่าย กด "ดึงพนักงานเข้าเดือนนี้" เพื่อเพิ่มพนักงานที่ทำงานอยู่เข้าเดือนนั้น โปรแกรมจะคำนวณเงินได้รวม ประกันสังคม ภาษีหัก ณ ที่จ่าย และสุทธิของแต่ละแถว กรอกจำนวนวัน (กรณีรายวัน) รายได้อื่น (OT โบนัส) หรือรายการหักอื่นในแถวนั้น แถวจะคำนวณใหม่อัตโนมัติ ใช้ "คำนวณใหม่" เพื่อคำนวณทุกแถวที่ยังไม่จ่ายใหม่หลังเปลี่ยนอัตราหรือข้อมูลพนักงาน',
+        },
+        steps: {
+          en: ['Open Payroll, Monthly tab, and choose the month.', 'Click "ดึงพนักงานเข้าเดือนนี้".', 'Check each row. Enter days, other income or other deductions where needed.', 'Tick the employees to pay, click "จ่ายเงินเดือน", choose the pay date and account, then Confirm.', 'The entry is staged in Virtual Journals as PAY-<month>. Check it and post it from Virtual Journals.'],
+          th: ['เปิด Payroll แท็บคำนวณเงินเดือนรายเดือน แล้วเลือกเดือน', 'กด "ดึงพนักงานเข้าเดือนนี้"', 'ตรวจแต่ละแถว กรอกจำนวนวัน รายได้อื่น หรือรายการหักอื่นตามต้องการ', 'ติ๊กพนักงานที่จะจ่าย กด "จ่ายเงินเดือน" เลือกวันที่จ่ายและบัญชี แล้วยืนยัน', 'รายการจะไปที่ Virtual Journals เลขที่ PAY-<เดือน> ตรวจแล้วลงบัญชีจาก Virtual Journals'],
+        },
+        tips: {
+          en: ['A paid row is locked and cannot be edited. A month can be paid in several batches, but an employee code can be paid only once per month.', 'Withholding tax of paid rows is recorded in Tax > หัก ณ ที่จ่ายทันที.'],
+          th: ['แถวที่จ่ายแล้วจะถูกล็อกแก้ไขไม่ได้ เดือนเดียวจ่ายได้หลายรอบ แต่รหัสพนักงานหนึ่งคนจ่ายได้เพียงครั้งเดียวต่อเดือน', 'ภาษีหัก ณ ที่จ่ายของแถวที่จ่ายแล้วจะบันทึกไว้ที่ Tax > หัก ณ ที่จ่ายทันที'],
+        },
+      },
+      {
+        title: { en: 'Reset a row or the whole month', th: 'Reset รายแถว และ Reset ทั้งเดือน' },
+        body: {
+          en: 'Reset in a row removes only that employee from the month. It works only for unpaid rows, because a paid row shares its VJ with other employees in the same batch. Reset เดือนนี้ at the top removes every employee for the selected month, their withholding tax lines, and their unposted payroll VJs. If a payroll entry has been posted to Journals, Reset is refused until that entry is reversed. Once it is reversed, Reset removes the original and its reversal together, so the pair nets to zero.',
+          th: 'Reset ในแถว จะลบเฉพาะพนักงานคนนั้นออกจากเดือนนี้ ใช้ได้เฉพาะแถวที่ยังไม่จ่าย เพราะแถวที่จ่ายแล้วใช้ VJ ร่วมกับพนักงานคนอื่นในรอบเดียวกัน Reset เดือนนี้ที่ด้านบนจะลบพนักงานทุกคนของเดือนที่เลือก ภาษีหัก ณ ที่จ่ายของเดือนนั้น และ VJ เงินเดือนที่ยังไม่โพสต์ หากรายการเงินเดือนถูกโพสต์ลง Journals แล้ว จะ Reset ไม่ได้จนกว่าจะกลับรายการ เมื่อกลับรายการแล้ว Reset จะลบรายการเดิมพร้อมรายการกลับรายการ ทำให้ยอดสุทธิเป็นศูนย์',
+        },
+        steps: {
+          en: ['To remove one unpaid employee, click Reset in that row and confirm.', 'To clear the whole month, click "Reset เดือนนี้" at the top and confirm.', 'If Reset says a posted entry must be reversed, open Journals, select the entry and click Reverse Entry, then Confirm. Then try Reset again.'],
+          th: ['หากต้องการลบพนักงานที่ยังไม่จ่ายหนึ่งคน กด Reset ในแถวนั้นแล้วยืนยัน', 'หากต้องการล้างทั้งเดือน กด "Reset เดือนนี้" ด้านบนแล้วยืนยัน', 'หาก Reset แจ้งว่าต้องกลับรายการที่โพสต์แล้วก่อน ให้เปิด Journals เลือกรายการ กด Reverse Entry แล้ว Confirm จากนั้นลอง Reset อีกครั้ง'],
+        },
+        tips: {
+          en: ['Reset removes records from the payroll list. It does not replace the accounting entries, so check Journals and Virtual Journals after a reset.'],
+          th: ['Reset ลบข้อมูลออกจากรายการเงินเดือนเท่านั้น ไม่ได้แทนที่รายการบัญชี ดังนั้นควรตรวจ Journals และ Virtual Journals หลัง Reset ทุกครั้ง'],
+        },
+      },
+    ],
+  },
+  {
+    title: { en: '6. Sales workflow', th: '6. ขั้นตอนการขาย' },
     topics: [
       {
         title: { en: 'Overview of the sales flow', th: 'ภาพรวมขั้นตอนการขาย' },
@@ -291,7 +337,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: { en: '6. Journals and financial statements', th: '6. สมุดรายวันและงบการเงิน' },
+    title: { en: '7. Journals and financial statements', th: '7. สมุดรายวันและงบการเงิน' },
     topics: [
       {
         title: { en: 'How accounting entries are made', th: 'การสร้างรายการบัญชี' },
@@ -348,7 +394,7 @@ const SECTIONS = [
     ],
   },
   {
-    title: { en: '7. Tips and troubleshooting', th: '7. เคล็ดลับและการแก้ปัญหา' },
+    title: { en: '8. Tips and troubleshooting', th: '8. เคล็ดลับและการแก้ปัญหา' },
     topics: [
       {
         title: { en: 'A menu item is missing', th: 'ไม่เห็นเมนูบางรายการ' },
