@@ -2,7 +2,7 @@
 
 Easy Flow is a small accounting and sales web app (Thai-language UI). It has a React front end (Vite) and a small Node.js API server that stores data in a local SQLite database.
 
-Version: 1.0.0
+Version: 1.1.0
 
 ## Requirements
 
@@ -122,4 +122,5 @@ chart_of_accounts.csv   Standard chart of accounts
 
 ## Versions
 
+- **1.1.0**: Sales order list actions moved into an Actions menu; VAT, WHT, inventory and payment-order reports; document numbering and related updates.
 - **1.0.0**: first release.
