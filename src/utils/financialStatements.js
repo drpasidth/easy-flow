@@ -62,6 +62,49 @@ export function trialBalance(journals, accountMap, range) {
   return { rows, totals, balanced: Math.abs(totals.debit - totals.credit) < 0.005 };
 }
 
+// ---- Bank statement (รายการเดินบัญชีธนาคาร) for one bank account ----
+// Opening = net movement before range.from; rows = movements inside the range with a running balance.
+export function bankStatement(journals, accountMap, range, code) {
+  const from = range?.from || null;
+  const to = range?.to || null;
+  const key = String(code);
+  let opening = 0;
+  const moves = [];
+  for (const je of journals) {
+    for (const l of je.lines || []) {
+      if (String(l.code) !== key) continue;
+      const net = num(l.debit) - num(l.credit);
+      if (from && je.date < from) { opening += net; continue; }
+      if (to && je.date > to) continue;
+      moves.push({
+        date: je.date || '',
+        no: je.no || '',
+        ref: je.ref || '',
+        description: je.description || '',
+        debit: r2(num(l.debit)),
+        credit: r2(num(l.credit)),
+      });
+    }
+  }
+  moves.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  let balance = r2(opening);
+  const rows = moves.map((m) => {
+    balance = r2(balance + m.debit - m.credit);
+    return { ...m, balance };
+  });
+  const totalDebit = r2(moves.reduce((s, m) => s + m.debit, 0));
+  const totalCredit = r2(moves.reduce((s, m) => s + m.credit, 0));
+  return {
+    code: key,
+    name: nameOf(key, accountMap, key),
+    opening: r2(opening),
+    rows,
+    totalDebit,
+    totalCredit,
+    closing: r2(opening + totalDebit - totalCredit),
+  };
+}
+
 // ---- Profit & Loss ----
 export function profitAndLoss(journals, accountMap, range) {
   const accounts = netByAccount(journals, accountMap, range);

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Plus, Printer, Edit, Trash2, Save } from 'lucide-react';
 import { bahttext } from '../utils/bahttext';
 import { getDocThemeColor, themeStyle } from '../utils/docTheme';
 import { DocHeader } from './PrintDocuments';
-import { bankAccountOptions, buildIncomeReceiptLines } from '../utils/bankPosting';
+import { bankAccountOptions, buildIncomeReceiptLines, buildChequeReceivedLines } from '../utils/bankPosting';
 import './PrintDocuments.css';
 
 // Receipts (ใบรับเงิน): money the company receives, of one of these types.
@@ -43,11 +44,12 @@ export function receiptLinesFromInvoice(inv) {
 }
 
 export default function IncomeReceipts({
-  receipts = [], contacts = [], invoices = [], accounts = [], company = {}, formatDateTH,
-  onSave, onDelete, canCreate = true, canEdit = true, canDelete = true,
+  receipts = [], chequeRows, contacts = [], invoices = [], accounts = [], company = {}, formatDateTH,
+  onSave, onDelete, onPostCheque, canCreate = true, canEdit = true, canDelete = true,
 }) {
   const [editing, setEditing] = useState(null); // null = list, {} = new, record = edit
   const [printing, setPrinting] = useState(null); // record being printed
+  const [tab, setTab] = useState('receipts'); // 'receipts' | 'cheques' (ทะเบียนเช็ครับ)
 
   if (editing) {
     return (
@@ -71,11 +73,25 @@ export default function IncomeReceipts({
 
   const dateText = (d) => (d && formatDateTH ? formatDateTH(d) : d || '—');
 
+  const tabs = (
+    <div style={{ display: 'flex', gap: 8 }}>
+      <button className={`btn btn-sm ${tab === 'receipts' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('receipts')}>ใบรับเงิน</button>
+      <button className={`btn btn-sm ${tab === 'cheques' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('cheques')}>ทะเบียนเช็ครับ</button>
+    </div>
+  );
+
+  if (tab === 'cheques') {
+    return <ChequeRegister receipts={chequeRows || receipts} tabs={tabs} dateText={dateText} onPostCheque={onPostCheque} accounts={accounts} />;
+  }
+
   return (
     <div className="page">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div className="page-title">ใบรับเงิน (Receipt)</div>
-        {canCreate && <button className="btn btn-primary" onClick={() => setEditing({})}><Plus size={16} /> สร้างใบรับเงิน</button>}
+        <div style={{ display: 'flex', gap: 8 }}>
+          {tabs}
+          {canCreate && <button className="btn btn-primary" onClick={() => setEditing({})}><Plus size={16} /> สร้างใบรับเงิน</button>}
+        </div>
       </div>
       <div className="card">
         <table className="table">
@@ -125,6 +141,116 @@ export default function IncomeReceipts({
   );
 }
 
+// ทะเบียนเช็ครับ: cheque receipts. A cheque is posted to JV only when it clears (เช็คผ่านเข้าบัญชี).
+export function ChequeRegister({ receipts = [], tabs, dateText, onPostCheque, accounts = [] }) {
+  const cheques = receipts.filter((r) => r.method === 'cheque');
+  // A cheque is cleared once its clearing JV exists (jvNo: older records that were posted when they cleared).
+  const isCleared = (r) => !!(r.clearJvNo || r.jvNo);
+  const pendingCount = cheques.filter((r) => !isCleared(r)).length;
+  // Clearing date chosen per cheque (defaults to today). Used as the JV date when posting.
+  const [clearDates, setClearDates] = useState({});
+  const clearDateOf = (r) => clearDates[r.id] || todayISO();
+  // Popup for choosing the bank account the cheque was deposited into.
+  const [clearing, setClearing] = useState(null); // { row, date, bankCode }
+  const bankOptions = bankAccountOptions(accounts);
+  const confirmClear = () => {
+    if (!clearing.bankCode) return;
+    onPostCheque && onPostCheque(clearing.row, clearing.date, clearing.bankCode);
+    setClearing(null);
+  };
+  return (
+    <div className="page">
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="page-title">ทะเบียนเช็ครับ ({pendingCount} ฉบับรอเช็คผ่าน)</div>
+        {tabs}
+      </div>
+      <div className="card">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>วันที่รับเช็ค</th>
+              <th>ชื่อผู้สั่งจ่าย</th>
+              <th>เลขที่เช็ค</th>
+              <th>ธนาคาร</th>
+              <th>วันที่สั่งจ่าย</th>
+              <th className="text-end">จำนวนเงิน</th>
+              <th>วันที่เช็คผ่าน</th>
+              <th>สถานะ</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {cheques.length === 0 && (
+              <tr><td colSpan={9} className="text-center text-muted">ยังไม่มีเช็ครับ</td></tr>
+            )}
+            {cheques.map((r) => (
+              <tr key={r.id}>
+                <td>{dateText(r.date)}</td>
+                <td>{r.contactName}</td>
+                <td>{r.chequeNo || '—'}</td>
+                <td>{r.chequeBank || '—'}</td>
+                <td>{dateText(r.chequeDate)}</td>
+                <td className="text-end">{money(r.amount)}</td>
+                <td>
+                  {isCleared(r) ? dateText(r.chequeClearedDate) : (
+                    <input type="date" value={clearDateOf(r)} onChange={(e) => setClearDates({ ...clearDates, [r.id]: e.target.value })} />
+                  )}
+                </td>
+                <td>{isCleared(r) ? `เช็คผ่านแล้ว (${r.clearJvNo || r.jvNo})` : 'รอเช็คผ่าน (ตั๋วเงินรับ)'}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  {!isCleared(r) && (
+                    <button
+                      className="btn btn-success btn-sm"
+                      disabled={!clearDateOf(r)}
+                      onClick={() => setClearing({ row: r, date: clearDateOf(r), bankCode: '' })}
+                    >เช็คผ่านเข้าบัญชี</button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {clearing && createPortal(
+        <div style={clearOverlay}>
+          <div className="card" style={{ width: 460, maxWidth: '100%', padding: 20 }}>
+            <h3 style={{ marginTop: 0 }}>เช็คผ่านเข้าบัญชี</h3>
+            <div style={{ marginBottom: 12, color: '#475569' }}>
+              เช็คเลขที่ {clearing.row.chequeNo || '—'} · {clearing.row.contactName || '—'} · {money(clearing.row.amount)} บาท
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label>บัญชีธนาคารที่เงินเข้า (จากผังบัญชี)</label>
+              <select value={clearing.bankCode} onChange={(e) => setClearing({ ...clearing, bankCode: e.target.value })}>
+                <option value="">-- เลือกบัญชีธนาคาร --</option>
+                {bankOptions.map((b) => <option key={b.code} value={b.code}>{b.code} {b.label}</option>)}
+              </select>
+              {bankOptions.length === 0 && (
+                <div className="text-muted" style={{ marginTop: 6 }}>ไม่พบบัญชีธนาคารในผังบัญชี (รหัส 11xx ชื่อมีคำว่า "ธนาคาร" หรือ "เงินฝาก")</div>
+              )}
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <label>วันที่เช็คผ่าน</label>
+              <input type="date" value={clearing.date} onChange={(e) => setClearing({ ...clearing, date: e.target.value })} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn btn-outline" onClick={() => setClearing(null)}>ยกเลิก</button>
+              <button className="btn btn-success" disabled={!clearing.bankCode || !clearing.date} onClick={confirmClear}>
+                ลงบัญชี (Dr ธนาคาร / Cr ลูกหนี้)
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
+const clearOverlay = {
+  position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)',
+  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16,
+};
+
 function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOptions, accounts, onSave, onCancel, company }) {
   const [form, setForm] = useState(() => {
     if (record) {
@@ -132,10 +258,25 @@ function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOption
       const lines = record.items?.length ? record.items : [{ description: record.description || '', amount: record.amount }];
       return { ...record, invoiceId: record.invoiceId ?? '', items: lines.map((i) => newLine(i.description, i.amount ?? '')) };
     }
-    return { id: null, no: nextNo, date: todayISO(), type: 'customer', contactId: '', method: 'transfer', reference: '', description: '', note: '', invoiceId: '', items: [newLine()], bankCode: '' };
+    return { id: null, no: nextNo, date: todayISO(), type: 'customer', contactId: '', method: 'transfer', reference: '', description: '', note: '', invoiceId: '', items: [newLine()], bankCode: '', chequeNo: '', chequeBank: '', chequeDate: '' };
   });
   const [error, setError] = useState('');
+  // Cheque details are entered in a popup when the payment method is เช็ค.
+  const [chequeModal, setChequeModal] = useState(false);
+  const [prevMethod, setPrevMethod] = useState('transfer');
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const changeMethod = (m) => {
+    if (m === 'cheque' && form.method !== 'cheque') {
+      setPrevMethod(form.method);
+      setChequeModal(true);
+    }
+    set({ method: m });
+  };
+  // Closing the popup without cheque details goes back to the previous method.
+  const cancelCheque = () => {
+    setChequeModal(false);
+    if (!form.chequeNo) set({ method: prevMethod });
+  };
   const setLine = (key, patch) => setForm((f) => ({ ...f, items: f.items.map((i) => (i.key === key ? { ...i, ...patch } : i)) }));
   const addLine = () => setForm((f) => ({ ...f, items: [...f.items, newLine()] }));
   const removeLine = (key) => setForm((f) => ({ ...f, items: f.items.length > 1 ? f.items.filter((i) => i.key !== key) : f.items }));
@@ -161,6 +302,9 @@ function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOption
   const save = () => {
     if (!RECEIPT_TYPES[form.type]) return setError('กรุณาเลือกประเภทการรับเงิน');
     if (!contact) return setError('กรุณาเลือกผู้จ่ายเงิน');
+    if (form.method === 'cheque' && (!String(form.chequeNo || '').trim() || !String(form.chequeBank || '').trim() || !form.chequeDate)) {
+      return setError('กรุณากรอกเลขที่เช็ค ชื่อธนาคาร และวันที่สั่งจ่ายของเช็ค');
+    }
     if (!form.date) return setError('กรุณาระบุวันที่');
     const lines = form.items.filter((i) => i.description.trim() || num(i.amount) !== 0).map(({ key, ...rest }) => ({ description: rest.description.trim(), amount: r2(rest.amount) }));
     if (lines.length === 0) return setError('กรุณาเพิ่มรายการรับเงินอย่างน้อย 1 รายการ');
@@ -169,6 +313,9 @@ function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOption
     const needsBank = form.method === 'transfer' || form.method === 'cheque';
     const bank = form.method === 'cash' ? CASH_ON_HAND : needsBank ? bankOptions.find((b) => b.code === String(form.bankCode)) : null;
     if (needsBank && !bank) return setError('กรุณาเลือกบัญชีธนาคารที่รับเงิน');
+    if (form.method === 'cheque') {
+      try { buildChequeReceivedLines({ ...form, amount: total }, accounts); } catch (e) { return setError(e.message); }
+    }
     setError('');
     const rec = {
       ...form,
@@ -200,6 +347,14 @@ function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOption
         </div>
       </div>
       {error && <div className="card" style={{ color: '#dc2626', marginBottom: 12 }}>{error}</div>}
+      {chequeModal && (
+        <ChequeModal
+          initial={form}
+          total={total}
+          onConfirm={(data) => { set(data); setChequeModal(false); }}
+          onCancel={cancelCheque}
+        />
+      )}
 
       <div className="card">
         <div className="row-2">
@@ -240,7 +395,7 @@ function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOption
           </div>
           <div className="col">
             <label>วิธีรับเงิน</label>
-            <select value={form.method} onChange={(e) => set({ method: e.target.value })}>
+            <select value={form.method} onChange={(e) => changeMethod(e.target.value)}>
               {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
@@ -255,6 +410,20 @@ function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOption
               </select>
               {bankOptions.length === 0 && <div className="meta-line" style={{ color: '#b45309' }}>ไม่พบบัญชีธนาคารในผังบัญชี (เช่น 1102 เงินฝากธนาคาร)</div>}
             </div>
+          </div>
+        )}
+        {form.method === 'cheque' && (
+          <div className="row-2" style={{ marginTop: 12 }}>
+            <div className="col">
+              <label>ข้อมูลเช็ค</label>
+              <div>
+                {form.chequeNo
+                  ? `เลขที่ ${form.chequeNo} · ${form.chequeBank} · วันที่สั่งจ่าย ${form.chequeDate}`
+                  : <span className="text-muted">ยังไม่ได้กรอกข้อมูลเช็ค</span>}{' '}
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setChequeModal(true)}>กรอก/แก้ไขข้อมูลเช็ค</button>
+              </div>
+            </div>
+            <div className="col" />
           </div>
         )}
         <div className="row-2" style={{ marginTop: 12 }}>
@@ -303,6 +472,54 @@ function IncomeReceiptForm({ record, nextNo, contacts, invoices = [], bankOption
   );
 }
 
+const modalOverlay = {
+  position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)',
+  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16,
+};
+
+// Popup for cheque details (ข้อมูลเช็ค). Confirms into the receipt form; cancel leaves the form unchanged.
+function ChequeModal({ initial, total, onConfirm, onCancel }) {
+  const [draft, setDraft] = useState({
+    chequeNo: initial.chequeNo || '',
+    chequeBank: initial.chequeBank || '',
+    chequeDate: initial.chequeDate || '',
+  });
+  const [err, setErr] = useState('');
+  const confirm = () => {
+    if (!draft.chequeNo.trim() || !draft.chequeBank.trim() || !draft.chequeDate) {
+      return setErr('กรุณากรอกเลขที่เช็ค ชื่อธนาคาร และวันที่สั่งจ่ายของเช็ค');
+    }
+    onConfirm({ chequeNo: draft.chequeNo.trim(), chequeBank: draft.chequeBank.trim(), chequeDate: draft.chequeDate });
+  };
+  return (
+    <div style={modalOverlay} onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+      <div className="card" style={{ width: 'min(520px, 100%)', display: 'grid', gap: 12 }}>
+        <div className="card-header">
+          <span className="card-title">ข้อมูลเช็ครับ</span>
+          <span className="text-muted" style={{ fontSize: 13 }}>จำนวนเงิน {money(total)} บาท</span>
+        </div>
+        <div>
+          <label>เลขที่เช็ค</label>
+          <input autoFocus value={draft.chequeNo} onChange={(e) => setDraft({ ...draft, chequeNo: e.target.value })} />
+        </div>
+        <div>
+          <label>ชื่อธนาคาร (ธนาคารของเช็ค)</label>
+          <input value={draft.chequeBank} onChange={(e) => setDraft({ ...draft, chequeBank: e.target.value })} />
+        </div>
+        <div>
+          <label>วันที่สั่งจ่าย</label>
+          <input type="date" value={draft.chequeDate} onChange={(e) => setDraft({ ...draft, chequeDate: e.target.value })} />
+        </div>
+        {err && <div style={{ color: '#dc2626', fontSize: 13 }}>{err}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="btn btn-outline" onClick={onCancel}>ยกเลิก</button>
+          <button type="button" className="btn btn-primary" onClick={confirm}>ยืนยันข้อมูลเช็ค</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function IncomeReceiptPrint({ record, company, formatDateTH, onBack }) {
   const accent = getDocThemeColor(company, 'receipt');
   const meta = [
@@ -312,6 +529,11 @@ function IncomeReceiptPrint({ record, company, formatDateTH, onBack }) {
     ['วิธีรับเงิน', METHODS[record.method] || ''],
     ...(record.invoiceNo ? [['อ้างอิงใบแจ้งหนี้', record.invoiceNo]] : []),
     ...(record.bankCode && record.method !== 'cash' ? [['บัญชีรับโอน', [record.bankName, record.bankAccountNo].filter(Boolean).join(' ')]] : []),
+    ...(record.method === 'cheque' ? [
+      ['เลขที่เช็ค', record.chequeNo],
+      ['ธนาคารของเช็ค', record.chequeBank],
+      ['วันที่สั่งจ่าย', record.chequeDate ? formatDateTH(record.chequeDate) : ''],
+    ] : []),
     ['อ้างอิง', record.reference],
   ];
   return (

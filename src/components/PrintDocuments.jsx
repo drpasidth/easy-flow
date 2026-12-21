@@ -289,6 +289,77 @@ export function QuotationPrintGH({ qt, company, formatDateTH, onBack, onPrint })
   return <QuotationPrintV1 qt={qt} company={company} formatDateTH={formatDateTH} onBack={onBack} onPrint={onPrint} />;
 }
 
+// Sales order: same look as the quotation, one A4 page per sheet (tighter spacing).
+export function SalesOrderPrintGH({ so, company, formatDateTH, onBack, onPrint }) {
+  const accent = getDocThemeColor(company, 'quotation');
+  const vatOn = so.useVat !== false;
+  const inclusive = vatOn && so.vatType === 'inclusive';
+  const vatRate = company.vatRate || '7.00';
+  const subtotal = Number(so.subtotal || 0);
+  const discount = Number(so.discountAmount ?? so.discount ?? 0);
+  const vat = Number(so.vat || 0);
+  const total = Number(so.total || 0);
+  const discountLabel = so.discountType === 'percent' ? `ส่วนลด (${so.discountInput || 0}%)` : 'ส่วนลด';
+
+  const rows = inclusive
+    ? [
+      ['ราคารวม (รวม VAT)', money(subtotal)],
+      ...(discount ? [[discountLabel, money(discount)]] : []),
+      ['ยอดรวม (ก่อน VAT)', money(total - vat)],
+      [`VAT ${vatRate}% (รวมอยู่ในราคา)`, money(vat)],
+      ['ยอดสุทธิ', money(total), true],
+    ]
+    : [
+      ['รวมก่อนส่วนลด', money(subtotal)],
+      ...(discount ? [[discountLabel, money(discount)]] : []),
+      ...(vatOn ? [[`ภาษีมูลค่าเพิ่ม ${vatRate}%`, money(vat)]] : []),
+      ['ยอดรวมสุทธิ', money(total), true],
+    ];
+
+  const meta = [
+    ['เลขที่เอกสาร', so.no],
+    ['วันที่', so.sodate ? formatDateTH(so.sodate) : ''],
+    ['กำหนดส่งสินค้า', so.expectedDate ? formatDateTH(so.expectedDate) : '—'],
+    ['อ้างอิงใบเสนอราคา', so.quotationNo],
+    ['ชื่อโครงการ', so.projectName],
+    ['พนักงานขาย', so.salespersonName],
+  ];
+
+  return (
+    <GhPrintShell onBack={onBack} onPrint={onPrint}>
+      <DocCopies accent={accent} className="doc-tight doc-tighter">
+        <DocHeader
+          company={company}
+          customer={{ name: so.customerName, address: so.customerAddress, taxId: so.customerTaxId }}
+          title="ใบสั่งขาย"
+          titleEn="Sales Order"
+          meta={meta}
+          accent={accent}
+        />
+        {ghItemsTable(so.items)}
+        <div className="doc-bottom">
+          <div className="doc-bottom-left">
+            <div className="amount-words">({bahttext(total)})</div>
+            {so.paymentTerms && (
+              <div className="mt-2" style={{ whiteSpace: 'pre-line' }}>
+                <span className="fw-semibold" style={{ color: accent }}>เงื่อนไขชำระเงิน:</span><br />{so.paymentTerms}
+              </div>
+            )}
+            {so.note && <div className="mt-2 text-muted">หมายเหตุ: {so.note}</div>}
+          </div>
+          <Totals rows={rows} accent={accent} />
+        </div>
+        <SignatureFooter
+          leftName={so.customerName}
+          leftRole="ผู้สั่งซื้อ"
+          rightName={company.name_th}
+          rightRole="ผู้ขาย"
+        />
+      </DocCopies>
+    </GhPrintShell>
+  );
+}
+
 export function InvoicePrintGH({ inv, company, formatDateTH, onBack, onPrint }) {
   const accent = getDocThemeColor(company, 'invoice');
   const vatOn = inv.useVat !== false;
@@ -462,7 +533,7 @@ export function CreditDebitNotePrintGH({ doc, company, formatDateTH, onBack, onP
 }
 
 // Document types that always use the GitHub layout (v3 is not offered for these)
-const GH_LAYOUT_TYPES = ['quotation', 'invoice', 'receipt', 'credit_note', 'debit_note'];
+const GH_LAYOUT_TYPES = ['quotation', 'sales_order', 'invoice', 'receipt', 'credit_note', 'debit_note'];
 
 // ============================================
 // Unified Print Wrapper - chooses layout based on setting
@@ -476,6 +547,8 @@ function renderWithLayout({ doc, company, docType, formatDateTH, formatCurrency,
         return <InvoicePrintGH inv={doc} company={company} formatDateTH={formatDateTH} onBack={onBack} onPrint={onPrint} />;
       case 'receipt':
         return <ReceiptPrintGH rc={doc} company={company} formatDateTH={formatDateTH} onBack={onBack} onPrint={onPrint} />;
+      case 'sales_order':
+        return <SalesOrderPrintGH so={doc} company={company} formatDateTH={formatDateTH} onBack={onBack} onPrint={onPrint} />;
       default:
         return <CreditDebitNotePrintGH doc={doc} company={company} formatDateTH={formatDateTH} onBack={onBack} onPrint={onPrint} />;
     }

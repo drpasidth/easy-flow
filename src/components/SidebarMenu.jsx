@@ -106,6 +106,7 @@ const SIDEBAR_GROUPS = [
     items: [
       { key: 'payment_orders', label: 'Payment Order (ใบสั่งจ่าย)', shortLabel: 'Payment', icon: FileText, route: 'payment_orders' },
       { key: 'payment_receipts', label: 'Receipt (ใบรับเงิน)', shortLabel: 'Receipt', icon: FileText, route: 'payment_receipts' },
+      { key: 'cheque_register', label: 'ทะเบียนเช็ครับ (Cheque Register)', shortLabel: 'Cheques', icon: FileText, route: 'cheque_register' },
     ],
   },
   {
@@ -135,6 +136,7 @@ const SIDEBAR_GROUPS = [
       { key: 'profit_loss', label: 'Profit & Loss', shortLabel: 'P&L', icon: BarChart3, route: 'profit_loss' },
       { key: 'balance_sheet', label: 'Balance Sheet', shortLabel: 'Bal Sheet', icon: BarChart3, route: 'balance_sheet' },
       { key: 'financial_ratios', label: 'Financial Ratios', shortLabel: 'Ratios', icon: BarChart3, route: 'financial_ratios' },
+      { key: 'bank_reconciliation', label: 'Bank Reconciliation', shortLabel: 'Bank Rec', icon: BarChart3, route: 'bank_reconciliation' },
     ],
   },
   {

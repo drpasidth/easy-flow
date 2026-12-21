@@ -30,8 +30,8 @@ import SalesReceivables from './components/SalesReceivables';
 import PurchaseOrders from './components/PurchaseOrders';
 import AccountPayables from './components/AccountPayables';
 import PaymentOrders from './components/PaymentOrders';
-import IncomeReceipts from './components/IncomeReceipts';
-import { buildPaymentOrderLines, buildIncomeReceiptLines } from './utils/bankPosting';
+import IncomeReceipts, { ChequeRegister } from './components/IncomeReceipts';
+import { buildPaymentOrderLines, buildIncomeReceiptLines, buildChequeReceivedLines, buildChequeClearedLines, buildChequeClearedToReceivableLines } from './utils/bankPosting';
 import WhtRecords from './components/WhtRecords';
 import { whtRecordsFromPaymentOrder, isPaymentOrderRecord } from './utils/wht';
 import DocCopies from './components/DocCopies';
@@ -203,8 +203,8 @@ function App() {
     const isNew = !incomeReceipts.some((r) => r.id === rec.id);
     if (isNew) setIncomeReceipts([rec, ...incomeReceipts]);
     else setIncomeReceipts(incomeReceipts.map((r) => (r.id === rec.id ? rec : r)));
-    // Every new receipt is staged in Virtual Journals (cash uses 1110, transfer/cheque use the selected bank).
-    if (isNew) {
+    // Cash and transfer receipts are staged in Virtual Journals when first saved (cash uses 1110, transfer uses the selected bank).
+    if (isNew && rec.method !== 'cheque') {
       postTransferToVJ({
         date: rec.date,
         ref: rec.no,
@@ -212,8 +212,78 @@ function App() {
         lines: buildIncomeReceiptLines(rec, rec.bankCode, chartOfAccounts),
       });
     }
+    // Cheque received (เช็ครับ) is staged on save: Dr 1112 ตั๋วเงินรับ / Cr 1110 ลูกหนี้การค้า.
+    // When the cheque clears, the register posts Dr bank / Cr 1112 (postChequeToJV).
+    if (isNew && rec.method === 'cheque') {
+      postTransferToVJ({
+        date: rec.date,
+        ref: rec.no,
+        description: `รับเช็ค ${rec.chequeNo || ''} ${rec.contactName || ''}`.trim(),
+        lines: buildChequeReceivedLines(rec, chartOfAccounts),
+      });
+    }
+  };
+  // Cheque cleared (เช็คผ่านเข้าบัญชี): JV Dr chosen bank / Cr 1112 ตั๋วเงินรับ, dated on the clearing date.
+  // The receive JV (Dr 1112 / Cr 1110) was already posted on save, so only 1112 is cleared here.
+  const postChequeToJV = (rec, clearedDate, bankCode) => {
+    if (!rec || rec.clearJvNo || rec.jvNo) return;
+    if (!clearedDate) return window.alert('กรุณาเลือกวันที่เช็คผ่าน');
+    if (!bankCode) return window.alert('กรุณาเลือกบัญชีธนาคาร');
+    const ref = `${rec.no}-CLR`;
+    // Guard against posting the clearing twice.
+    const existing = journals.find((j) => j.ref === ref);
+    if (existing) {
+      setIncomeReceipts((prev) => prev.map((r) => (r.id === rec.id ? { ...r, clearJvNo: existing.no } : r)));
+      return window.alert(`เช็ค ${rec.no} ลงบัญชีการเคลียร์แล้วในรายการ ${existing.no}`);
+    }
+    let lines;
+    try {
+      lines = buildChequeClearedLines(rec, bankCode, chartOfAccounts);
+    } catch (e) {
+      return window.alert(e.message);
+    }
+    const entry = addJournalEntry({
+      id: Date.now(),
+      date: clearedDate,
+      ref,
+      description: `เช็คผ่าน ${rec.chequeNo || ''} ${rec.contactName || ''}`.trim(),
+      lines,
+    });
+    setIncomeReceipts((prev) => prev.map((r) => (r.id === rec.id ? { ...r, clearJvNo: entry.no, chequeClearedDate: clearedDate } : r)));
   };
   const deleteIncomeReceipt = (id) => setIncomeReceipts(incomeReceipts.filter((r) => r.id !== id));
+
+  // Clearing a cheque from Create Receipt (no receive JV was posted on save):
+  // JV Dr chosen bank / Cr ลูกหนี้ตามประเภทใบรับเงิน (ลูกหนี้การค้า 1110 for customers).
+  const postReceiptChequeToJV = (row, clearedDate, bankCode) => {
+    const rc = receipts.find((r) => r.id === row.receiptId);
+    if (!rc || rc.clearJvNo) return;
+    if (!clearedDate) return window.alert('กรุณาเลือกวันที่เช็คผ่าน');
+    if (!bankCode) return window.alert('กรุณาเลือกบัญชีธนาคาร');
+    const ref = `${rc.no}-CLR`;
+    const existing = journals.find((j) => j.ref === ref);
+    if (existing) {
+      setReceipts(receipts.map((r) => (r.id === rc.id ? { ...r, clearJvNo: existing.no } : r)));
+      return window.alert(`เช็ค ${rc.no} ลงบัญชีการเคลียร์แล้วในรายการ ${existing.no}`);
+    }
+    let lines;
+    try {
+      lines = buildChequeClearedToReceivableLines({ type: rc.type, amount: row.amount }, bankCode, chartOfAccounts);
+    } catch (e) {
+      return window.alert(e.message);
+    }
+    const entry = addJournalEntry({
+      id: Date.now(),
+      date: clearedDate,
+      ref,
+      description: `เช็คผ่าน ${rc.chequeNo || ''} ${rc.customerName || ''}`.trim(),
+      lines,
+    });
+    setReceipts(receipts.map((r) => (r.id === rc.id ? { ...r, clearJvNo: entry.no, chequeClearedDate: clearedDate, clearBankCode: bankCode } : r)));
+  };
+  const clearChequeRow = (row, clearedDate, bankCode) => (row.fromReceipt
+    ? postReceiptChequeToJV(row, clearedDate, bankCode)
+    : postChequeToJV(row, clearedDate, bankCode));
 
   const saveContact = (rec) => {
     if (rec.id) {
@@ -301,6 +371,26 @@ function App() {
   // Invoices and receipts
   const [invoices, setInvoices] = usePersistentState('invoices', []);
   const [receipts, setReceipts] = usePersistentState('receipts', []);
+  // Cheques saved from Create Receipt (receipts with method cheque), shaped like register rows.
+  const chequeRegisterRows = [
+    ...incomeReceipts,
+    ...receipts.filter((rc) => rc.method === 'cheque').map((rc) => ({
+      id: `rc-${rc.id}`,
+      method: 'cheque',
+      fromReceipt: true,
+      receiptId: rc.id,
+      no: rc.no,
+      date: rc.rcdate,
+      contactName: rc.customerName,
+      chequeNo: rc.chequeNo,
+      chequeBank: rc.chequeBank,
+      chequeDate: rc.chequeDate,
+      amount: rc.receivedAmount ?? rc.total,
+      type: rc.type,
+      clearJvNo: rc.clearJvNo,
+      chequeClearedDate: rc.chequeClearedDate,
+    })),
+  ];
   const [editingINV, setEditingINV] = useState(null);
   const [editingRC, setEditingRC] = useState(null);
 
@@ -390,6 +480,9 @@ function App() {
       deductions: opts?.deductions || [],
       accountCode: opts?.accountCode || '',
       accountName: opts?.accountName || '',
+      chequeNo: opts?.chequeNo || '',
+      chequeBank: opts?.chequeBank || '',
+      chequeDate: opts?.chequeDate || '',
     };
     setReceipts([rc, ...receipts]);
     setInvoices(invoices.map((x) => (x.id === inv.id ? { ...x, status: 'paid', receiptNo: rc.no } : x)));
@@ -451,6 +544,9 @@ function App() {
         deductions: opts.deductions,
         accountCode: opts.accountCode,
         accountName: opts.accountName,
+        chequeNo: opts.chequeNo || '',
+        chequeBank: opts.chequeBank || '',
+        chequeDate: opts.chequeDate || '',
       } : r)));
       setEditingReceiptRec(null);
       return setView('receipts');
@@ -1493,16 +1589,27 @@ function App() {
             canDelete={can('purchase_orders', 'delete')}
           />
         );
+      case 'cheque_register':
+        return (
+          <ChequeRegister
+            receipts={chequeRegisterRows}
+            accounts={chartOfAccounts}
+            dateText={(d) => (d ? formatDateTH(d) : '—')}
+            onPostCheque={clearChequeRow}
+          />
+        );
       case 'payment_receipts':
         return (
           <IncomeReceipts
             receipts={incomeReceipts}
+            chequeRows={chequeRegisterRows}
             contacts={contactList}
             invoices={invoices}
             accounts={chartOfAccounts}
             company={company}
             formatDateTH={formatDateTH}
             onSave={saveIncomeReceipt}
+            onPostCheque={clearChequeRow}
             onDelete={deleteIncomeReceipt}
             canCreate={can('purchase_orders', 'create')}
             canEdit={can('purchase_orders', 'edit')}
@@ -1849,6 +1956,7 @@ function App() {
       case 'profit_loss':
       case 'balance_sheet':
       case 'financial_ratios':
+      case 'bank_reconciliation':
         return <FinancialStatements view={view} journals={postedJournals} accounts={chartOfAccounts} />;
       case 'dashboard':
       default:
@@ -1892,7 +2000,7 @@ function App() {
           <main className="app-main">
             {!/_print$/.test(view) && <AiChat accounts={chartOfAccounts} onCreateJournal={saveOcrJournal} />}
             <div className="app-header">
-              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'vat_output_report' ? 'Output VAT Report' : view === 'vat_input_report' ? 'Input VAT Report' : view === 'inventory_reports' ? 'Inventory Reports' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'payment_orders' ? 'Payment Orders (ใบสั่งจ่าย)' : view === 'payment_receipts' ? 'Receipts (ใบรับเงิน)' : view === 'wht_records' ? 'Withholding Tax (หัก ณ ที่จ่าย)' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
+              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'vat_output_report' ? 'Output VAT Report' : view === 'vat_input_report' ? 'Input VAT Report' : view === 'inventory_reports' ? 'Inventory Reports' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'payment_orders' ? 'Payment Orders (ใบสั่งจ่าย)' : view === 'payment_receipts' ? 'Receipts (ใบรับเงิน)' : view === 'cheque_register' ? 'ทะเบียนเช็ครับ (Cheque Register)' : view === 'wht_records' ? 'Withholding Tax (หัก ณ ที่จ่าย)' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
             </div>
             {routeModule(view) && !can(routeModule(view), 'view')
               ? <div className="page"><div className="card">{t('You do not have access to this page')}</div></div>

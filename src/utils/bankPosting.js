@@ -58,3 +58,33 @@ export function buildIncomeReceiptLines(rec, bankCode, accounts = []) {
     { ...requireAccount(accounts, credit.code, credit.purpose), debit: 0, credit: amount },
   ];
 }
+
+// Receipt (cheque) on save: Dr 1112 ตั๋วเงินรับ, Cr receivable depending on the receipt type (customer: 1110 ลูกหนี้การค้า).
+export function buildChequeReceivedLines(rec, accounts = []) {
+  const amount = round2(rec.amount);
+  const credit = RECEIPT_CREDIT_CODES[rec.type];
+  if (!credit) throw new Error('ไม่รู้จักประเภทการรับเงิน');
+  return [
+    { ...requireAccount(accounts, '1112', 'ตั๋วเงินรับ'), debit: amount, credit: 0 },
+    { ...requireAccount(accounts, credit.code, credit.purpose), debit: 0, credit: amount },
+  ];
+}
+
+// Cheque from Create Receipt, cleared with no earlier receive JV: Dr bank (selected account), Cr receivable by receipt type.
+export function buildChequeClearedToReceivableLines(rec, bankCode, accounts = []) {
+  const amount = round2(rec.amount);
+  const credit = RECEIPT_CREDIT_CODES[rec.type] || RECEIPT_CREDIT_CODES.customer;
+  return [
+    { ...requireAccount(accounts, bankCode, 'เงินฝากธนาคาร'), debit: amount, credit: 0 },
+    { ...requireAccount(accounts, credit.code, credit.purpose), debit: 0, credit: amount },
+  ];
+}
+
+// Cheque cleared (เช็คผ่าน): Dr bank (selected account), Cr 1112 ตั๋วเงินรับ.
+export function buildChequeClearedLines(rec, bankCode, accounts = []) {
+  const amount = round2(rec.amount);
+  return [
+    { ...requireAccount(accounts, bankCode, 'เงินฝากธนาคาร'), debit: amount, credit: 0 },
+    { ...requireAccount(accounts, '1112', 'ตั๋วเงินรับ'), debit: 0, credit: amount },
+  ];
+}

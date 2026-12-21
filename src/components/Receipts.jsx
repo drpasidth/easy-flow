@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Trash2, Printer, Plus, Save, ArrowLeft, Edit, Receipt } from 'lucide-react';
 import ActionMenu from './ActionMenu';
 import { useAuth } from './AuthGate';
@@ -9,6 +10,9 @@ import { bahttext } from '../utils/bahttext';
 import { themeStyle, getDocThemeColor } from '../utils/docTheme';
 import PostJVModal from './PostJVModal';
 import { buildReceiptJournalLines } from '../data/chartOfAccounts';
+import { THAI_COMMERCIAL_BANKS } from '../utils/thaiBanks';
+
+const OTHER_BANK = '__other__';
 
 // Receipts are created from an unpaid invoice (Create Receipt). Deleting a receipt reopens its invoice.
 export const RC_METHOD_LABELS = {
@@ -162,6 +166,14 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
   })));
   const [error, setError] = React.useState('');
   const nextKey = React.useRef(1000);
+  // Cheque details (เช็ค) are entered in a popup when the payment method is set to เช็ค.
+  const [cheque, setCheque] = React.useState(() => ({
+    chequeNo: editing?.chequeNo || '',
+    chequeBank: editing?.chequeBank || '',
+    chequeDate: editing?.chequeDate || '',
+  }));
+  const [chequeModal, setChequeModal] = React.useState(false);
+  const [prevMethod, setPrevMethod] = React.useState('cash');
 
   const inv = choices.find((x) => String(x.id) === String(invoiceId));
   const invTotal = Number(inv?.total || 0);
@@ -169,8 +181,17 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
   const netReceived = Math.round((invTotal - dedTotal) * 100) / 100;
 
   const changeMethod = (m) => {
+    if (m === 'cheque' && method !== 'cheque') {
+      setPrevMethod(method);
+      setChequeModal(true);
+    }
     setMethod(m);
     if (m !== 'cash') setBankCode(bankAccounts.find((a) => String(a.code) === '1120')?.code || bankAccounts[0]?.code || '');
+  };
+  // Closing the popup without cheque details goes back to the previous method.
+  const cancelCheque = () => {
+    setChequeModal(false);
+    if (!cheque.chequeNo) setMethod(prevMethod);
   };
 
   const addDeduction = () => {
@@ -187,6 +208,9 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
   const handleSave = () => {
     if (!inv) return setError('กรุณาเลือกใบแจ้งหนี้ที่ยังไม่ชำระ');
     if (!rcdate) return setError('กรุณาระบุวันที่');
+    if (method === 'cheque' && (!cheque.chequeNo.trim() || !cheque.chequeBank.trim() || !cheque.chequeDate)) {
+      return setError('กรุณากรอกข้อมูลเช็ค (เลขที่เช็ค ชื่อธนาคาร วันที่สั่งจ่าย)');
+    }
     const account = cashBankAccounts.find((a) => String(a.code) === String(depositCode));
     if (!account) return setError(method === 'cash' ? 'ไม่พบบัญชีเงินสดในผังบัญชี (1110)' : 'กรุณาเลือกบัญชีเงินฝากธนาคาร');
     const cleanDeductions = [];
@@ -208,6 +232,9 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
       receivedAmount: netReceived,
       accountCode: account.code,
       accountName: account.nameTh || account.name || '',
+      chequeNo: method === 'cheque' ? cheque.chequeNo.trim() : '',
+      chequeBank: method === 'cheque' ? cheque.chequeBank.trim() : '',
+      chequeDate: method === 'cheque' ? cheque.chequeDate : '',
     });
   };
 
@@ -233,6 +260,14 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
       </div>
 
       {error && <div className="card" style={{ color: '#dc2626', marginBottom: 12 }}>{error}</div>}
+      {chequeModal && (
+        <ChequeModal
+          initial={cheque}
+          total={invTotal - dedTotal}
+          onConfirm={(data) => { setCheque(data); setChequeModal(false); }}
+          onCancel={cancelCheque}
+        />
+      )}
 
       <div className="card">
         {!editing && unpaid.length === 0 && (
@@ -287,6 +322,20 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
             )}
           </div>
         </div>
+
+        {method === 'cheque' && (
+          <div className="row-2" style={{ marginTop: '1rem' }}>
+            <div className="col">
+              <label>ข้อมูลเช็ค</label>
+              <div>
+                {cheque.chequeNo
+                  ? `เลขที่ ${cheque.chequeNo} · ${cheque.chequeBank} · วันที่สั่งจ่าย ${cheque.chequeDate}`
+                  : <span className="text-muted">ยังไม่ได้กรอกข้อมูลเช็ค</span>}{' '}
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setChequeModal(true)}>กรอก/แก้ไขข้อมูลเช็ค</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="table-section" style={{ marginTop: '1.5rem' }}>
           <div className="table-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -387,6 +436,77 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
         )}
       </div>
     </div>
+  );
+}
+
+const chequeOverlay = {
+  position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)',
+  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16,
+};
+
+// Popup for cheque details (ข้อมูลเช็ค). Confirm stores them on the receipt form; cancel leaves the method as before.
+// Rendered through a portal so page CSS (transforms, overflow) cannot hide or misplace it.
+function ChequeModal({ initial, total, onConfirm, onCancel }) {
+  const [draft, setDraft] = React.useState({
+    chequeNo: initial.chequeNo || '',
+    chequeBank: initial.chequeBank || '',
+    chequeDate: initial.chequeDate || '',
+  });
+  const [err, setErr] = React.useState('');
+  // Dropdown value: a listed bank name, OTHER_BANK for a typed name, or '' when nothing is chosen yet.
+  const [bankSelect, setBankSelect] = React.useState(() => {
+    if (!initial.chequeBank) return '';
+    return THAI_COMMERCIAL_BANKS.includes(initial.chequeBank) ? initial.chequeBank : OTHER_BANK;
+  });
+  const confirm = () => {
+    if (!draft.chequeNo.trim() || !draft.chequeBank.trim() || !draft.chequeDate) {
+      return setErr('กรุณากรอกเลขที่เช็ค ชื่อธนาคาร และวันที่สั่งจ่ายของเช็ค');
+    }
+    onConfirm({ chequeNo: draft.chequeNo.trim(), chequeBank: draft.chequeBank.trim(), chequeDate: draft.chequeDate });
+  };
+  return createPortal(
+    <div style={chequeOverlay} onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+      <div className="card" style={{ width: 'min(520px, 100%)', display: 'grid', gap: 12 }}>
+        <div className="card-header">
+          <span className="card-title">ข้อมูลเช็ครับ</span>
+          <span className="text-muted" style={{ fontSize: 13 }}>จำนวนเงิน {money(total)} บาท</span>
+        </div>
+        <div>
+          <label>เลขที่เช็ค</label>
+          <input autoFocus value={draft.chequeNo} onChange={(e) => setDraft({ ...draft, chequeNo: e.target.value })} />
+        </div>
+        <div>
+          <label>ชื่อธนาคาร (ธนาคารของเช็ค)</label>
+          <select value={bankSelect} onChange={(e) => {
+            const v = e.target.value;
+            setBankSelect(v);
+            setDraft({ ...draft, chequeBank: v === OTHER_BANK ? '' : v });
+          }}>
+            <option value="">-- เลือกธนาคาร --</option>
+            {THAI_COMMERCIAL_BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
+            <option value={OTHER_BANK}>อื่นๆ (ระบุเอง)</option>
+          </select>
+          {bankSelect === OTHER_BANK && (
+            <input
+              style={{ marginTop: 8 }}
+              placeholder="พิมพ์ชื่อธนาคาร"
+              value={draft.chequeBank}
+              onChange={(e) => setDraft({ ...draft, chequeBank: e.target.value })}
+            />
+          )}
+        </div>
+        <div>
+          <label>วันที่สั่งจ่าย</label>
+          <input type="date" value={draft.chequeDate} onChange={(e) => setDraft({ ...draft, chequeDate: e.target.value })} />
+        </div>
+        {err && <div style={{ color: '#dc2626', fontSize: 13 }}>{err}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="btn btn-outline" onClick={onCancel}>ยกเลิก</button>
+          <button type="button" className="btn btn-primary" onClick={confirm}>ยืนยันข้อมูลเช็ค</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -41,7 +41,7 @@ export function routeModule(route) {
   if (route.startsWith('receipt')) return 'receipts';
   if (route.startsWith('delivery_note')) return 'delivery_notes';
   if (route.startsWith('credit_debit')) return 'credit_debit_notes';
-  if (route === 'purchase_orders' || route === 'payment_orders' || route === 'payment_receipts') return 'purchase_orders';
+  if (route === 'purchase_orders' || route === 'payment_orders' || route === 'payment_receipts' || route === 'cheque_register') return 'purchase_orders';
   // Withholding tax records follow the Account Payables right.
   if (route === 'wht_records') return 'account_payables';
   if (route === 'account_payables') return 'account_payables';
@@ -51,7 +51,7 @@ export function routeModule(route) {
   if (route === 'accounts') return 'accounts';
   if (route === 'journals' || route === 'virtual_journals' || route === 'ai_ocr_journal') return 'journals';
   // Financial statements are built from the journals, so they follow the Journals right.
-  if (['trial_balance', 'cash_flow', 'profit_loss', 'balance_sheet', 'financial_ratios'].includes(route)) return 'journals';
+  if (['trial_balance', 'cash_flow', 'profit_loss', 'balance_sheet', 'financial_ratios', 'bank_reconciliation'].includes(route)) return 'journals';
   // VAT reports: output VAT follows the Invoices right, input VAT follows the Account Payables right.
   if (route === 'vat_output_report' || route === 'vat_pp30') return 'invoices';
   if (route === 'vat_input_report') return 'account_payables';

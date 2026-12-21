@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { DATE_PRESETS, presetRange, monthKey } from './Journal';
-import { accountMapOf, trialBalance, profitAndLoss, balanceSheet, cashFlow, financialRatios } from '../utils/financialStatements';
+import { accountMapOf, trialBalance, profitAndLoss, balanceSheet, cashFlow, financialRatios, bankStatement } from '../utils/financialStatements';
+import { bankAccountOptions } from '../utils/bankPosting';
 import { exportStatementExcel, exportStatementPdf } from '../utils/statementExport';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -12,7 +13,96 @@ const TITLES = {
   balance_sheet: 'Balance Sheet (งบแสดงฐานะการเงิน)',
   cash_flow: 'Cash Flow Statement (งบกระแสเงินสด)',
   financial_ratios: 'Financial Ratios (อัตราส่วนทางการเงิน)',
+  bank_reconciliation: 'Bank Reconciliation Statement (รายการเดินบัญชีธนาคาร)',
 };
+
+// Bank statement for one bank account chosen from the chart of accounts, with an optional
+// bank-statement balance to compare against the book balance.
+function BankReconciliationView({ journals, accountMap, range, bankOptions }) {
+  const [code, setCode] = useState(bankOptions[0]?.code || '');
+  const [statementBal, setStatementBal] = useState('');
+  if (bankOptions.length === 0) {
+    return (
+      <div className="card">
+        ไม่พบบัญชีธนาคารในผังบัญชี (รหัส 11xx ที่ชื่อมีคำว่า "ธนาคาร" หรือ "เงินฝาก")
+      </div>
+    );
+  }
+  const selected = bankOptions.find((b) => b.code === code) || bankOptions[0];
+  const st = bankStatement(journals, accountMap, range, selected.code);
+  const hasStatement = statementBal !== '' && !Number.isNaN(Number(statementBal));
+  const diff = hasStatement ? Math.round((Number(statementBal) - st.closing) * 100) / 100 : null;
+  return (
+    <>
+      <div className="card" style={{ marginBottom: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <span style={{ fontWeight: 600 }}>🏦 ธนาคาร</span>
+        <select value={selected.code} onChange={(e) => setCode(e.target.value)} style={{ padding: '4px 8px', minWidth: 280 }}>
+          {bankOptions.map((b) => <option key={b.code} value={b.code}>{b.code} {b.label}</option>)}
+        </select>
+      </div>
+      <div className="card">
+        <div className="card-header">
+          <span className="card-title">{selected.code} {selected.label}</span>
+        </div>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>วันที่</th><th>เลขที่</th><th>รายการ</th>
+              <th className="text-end">ฝาก (Dr)</th><th className="text-end">ถอน (Cr)</th><th className="text-end">คงเหลือ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ fontWeight: 600 }}>
+              <td colSpan={5} className="text-end">ยอดยกมา (Opening balance)</td>
+              <td className="text-end">{money(st.opening)}</td>
+            </tr>
+            {st.rows.length === 0 && (
+              <tr><td colSpan={6} className="text-muted">ไม่มีรายการเคลื่อนไหวในช่วงที่เลือก</td></tr>
+            )}
+            {st.rows.map((r, i) => (
+              <tr key={`${r.no}-${i}`}>
+                <td>{r.date}</td>
+                <td>{r.no || r.ref}</td>
+                <td>{r.description}</td>
+                <td className="text-end">{amt(r.debit)}</td>
+                <td className="text-end">{amt(r.credit)}</td>
+                <td className="text-end">{money(r.balance)}</td>
+              </tr>
+            ))}
+            <tr style={{ fontWeight: 600 }}>
+              <td colSpan={3} className="text-end">รวมเคลื่อนไหว (Total)</td>
+              <td className="text-end">{money(st.totalDebit)}</td>
+              <td className="text-end">{money(st.totalCredit)}</td>
+              <td />
+            </tr>
+            <tr style={{ fontWeight: 600 }}>
+              <td colSpan={5} className="text-end">ยอดคงเหลือตามบัญชี (Closing balance per books)</td>
+              <td className="text-end">{money(st.closing)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="card" style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <span style={{ fontWeight: 600 }}>Bank reconciliation</span>
+        <label>ยอดคงเหลือตามใบแจ้งยอดธนาคาร</label>
+        <input
+          type="number"
+          step="0.01"
+          value={statementBal}
+          onChange={(e) => setStatementBal(e.target.value)}
+          placeholder="0.00"
+          style={{ padding: '4px 8px', width: 160 }}
+        />
+        {diff !== null && (
+          <span>
+            ผลต่าง (Statement − Books): <strong>{money(diff)}</strong>{' '}
+            <Badge ok={Math.abs(diff) < 0.005} yes="ตรงกัน" no="ไม่ตรง (ตรวจรายการเช็คค้างจ่าย/ฝากระหว่างทาง)" />
+          </span>
+        )}
+      </div>
+    </>
+  );
+}
 
 const fmtRatio = (r) => {
   if (r.value === null || !Number.isFinite(r.value)) return '—';
@@ -240,6 +330,7 @@ export default function FinancialStatements({ view, journals, accounts }) {
   const [customTo, setCustomTo] = useState(monthKey(now.getFullYear(), now.getMonth() + 1));
   const range = presetRange(preset, customFrom, customTo);
   const accountMap = accountMapOf(accounts);
+  const bankOptions = bankAccountOptions(accounts);
   const isBalanceSheet = view === 'balance_sheet';
   const printRef = useRef(null);
   const [exporting, setExporting] = useState(false);
@@ -260,7 +351,7 @@ export default function FinancialStatements({ view, journals, accounts }) {
     <div className="page">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div className="page-title">{TITLES[view]}</div>
-        {view !== 'financial_ratios' && (
+        {view !== 'financial_ratios' && view !== 'bank_reconciliation' && (
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn btn-outline btn-sm" onClick={onExcel}>Export Excel</button>
             <button type="button" className="btn btn-outline btn-sm" onClick={onPdf} disabled={exporting}>
@@ -297,6 +388,9 @@ export default function FinancialStatements({ view, journals, accounts }) {
         {view === 'balance_sheet' && <BalanceSheetView journals={journals} accountMap={accountMap} range={range} />}
         {view === 'cash_flow' && <CashFlowView journals={journals} accountMap={accountMap} range={range} />}
         {view === 'financial_ratios' && <RatiosView journals={journals} accountMap={accountMap} range={range} />}
+        {view === 'bank_reconciliation' && (
+          <BankReconciliationView journals={journals} accountMap={accountMap} range={range} bankOptions={bankOptions} />
+        )}
       </div>
     </div>
   );
