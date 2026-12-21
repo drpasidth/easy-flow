@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Printer, Trash2, Receipt, Plus, Save, ArrowLeft, RotateCcw, Truck } from 'lucide-react';
+import ActionMenu from './ActionMenu';
+import { Printer, Trash2, Receipt, Plus, Save, ArrowLeft, RotateCcw, Truck, Pencil } from 'lucide-react';
 import { useAuth } from './AuthGate';
 import Pagination, { usePagination } from './Pagination';
 import { PrintToolbar, DocHeader, Totals, SignatureFooter } from './PrintDocuments';
@@ -22,7 +23,7 @@ export const INV_STATUS_BADGE = {
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function InvoicesList({ invoices, formatDateTH, formatCurrency, onAdd, onPrint, onConvertToReceipt, onDelete, onResetReceipt, onPostJV, onCreateDeliveryNote, accounts }) {
+export function InvoicesList({ invoices, formatDateTH, formatCurrency, onAdd, onEdit, onPrint, onConvertToReceipt, onDelete, onResetReceipt, onPostJV, onCreateDeliveryNote, accounts }) {
   const { can } = useAuth();
   const canCreate = can('receipts', 'create');
   const canCreateDN = can('delivery_notes', 'create');
@@ -87,56 +88,53 @@ export function InvoicesList({ invoices, formatDateTH, formatCurrency, onAdd, on
                   ) : <span className="text-muted">—</span>}
                 </td>
                 <td className="text-center">
-                  {onPostJV && (
-                    <button
-                      className={inv.jvNo ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
-                      onClick={() => setJvInvoice(inv)}
-                      disabled={!!inv.jvNo}
-                      title={inv.jvNo ? `Posted to JV: ${inv.jvNo}` : 'Post to JV'}
-                      style={{ marginRight: 6 }}
-                    >
-                      {inv.jvNo ? 'Posted to JV' : 'Post to JV'}
-                    </button>
-                  )}
-                  <button className="btn btn-outline btn-sm" onClick={() => onPrint(inv)} title="Print">
-                    <Printer size={16} />
-                  </button>
-                  {canCreateDN && onCreateDeliveryNote && (
-                    <button className="btn btn-outline btn-sm" onClick={() => onCreateDeliveryNote(inv)} title="Create Delivery Note" style={{ marginLeft: 6 }}>
-                      <Truck size={16} /> Delivery Note
-                    </button>
-                  )}
-                  {canCreate && (
-                    <button
-                      className="btn btn-outline btn-sm"
-                      onClick={() => onConvertToReceipt(inv)}
-                      disabled={inv.status === 'paid'}
-                      title={inv.status === 'paid' ? `แปลงแล้ว: ${inv.receiptNo}` : 'Convert to Receipt'}
-                    >
-                      {inv.status === 'paid' ? 'Converted' : 'Convert to Receipt'}
-                    </button>
-                  )}
-                  {canDeleteReceipt && onResetReceipt && (
-                    <button
-                      className="btn btn-outline btn-sm"
-                      onClick={() => onResetReceipt(inv)}
-                      disabled={inv.status !== 'paid'}
-                      title={inv.status === 'paid' ? `Reset: ยกเลิกใบเสร็จ ${inv.receiptNo}` : 'ยังไม่ได้ออกใบเสร็จ'}
-                    >
-                      <RotateCcw size={16} /> Reset
-                    </button>
-                  )}
-                  {canDelete && (
-                    <button
-                      className="btn btn-outline btn-sm"
-                      style={{ color: '#dc2626' }}
-                      onClick={() => onDelete(inv.id)}
-                      disabled={inv.status === 'paid'}
-                      title={inv.status === 'paid' ? 'ลบไม่ได้: ออกใบเสร็จแล้ว' : 'Delete'}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
+                  <ActionMenu items={[
+                    onPostJV && {
+                      label: inv.jvNo ? 'Posted to JV' : 'Post to JV',
+                      icon: <Receipt size={16} />,
+                      onClick: () => setJvInvoice(inv),
+                      disabled: !!inv.jvNo,
+                      title: inv.jvNo ? `Posted to JV: ${inv.jvNo}` : 'Post to JV',
+                    },
+                    onEdit && {
+                      label: 'Edit',
+                      icon: <Pencil size={16} />,
+                      onClick: () => onEdit(inv),
+                      disabled: inv.status === 'paid' || !!inv.jvNo,
+                      title: inv.status === 'paid' ? 'แก้ไขไม่ได้: ออกใบเสร็จแล้ว' : inv.jvNo ? `แก้ไขไม่ได้: ลงบัญชีแล้ว (${inv.jvNo})` : 'Edit',
+                    },
+                    {
+                      label: 'Print',
+                      icon: <Printer size={16} />,
+                      onClick: () => onPrint(inv),
+                    },
+                    canCreateDN && onCreateDeliveryNote && {
+                      label: 'Delivery Note',
+                      icon: <Truck size={16} />,
+                      onClick: () => onCreateDeliveryNote(inv),
+                    },
+                    canCreate && {
+                      label: inv.status === 'paid' ? 'Converted' : 'Convert to Receipt',
+                      onClick: () => onConvertToReceipt(inv),
+                      disabled: inv.status === 'paid',
+                      title: inv.status === 'paid' ? `แปลงแล้ว: ${inv.receiptNo}` : 'Convert to Receipt',
+                    },
+                    canDeleteReceipt && onResetReceipt && {
+                      label: 'Reset',
+                      icon: <RotateCcw size={16} />,
+                      onClick: () => onResetReceipt(inv),
+                      disabled: inv.status !== 'paid',
+                      title: inv.status === 'paid' ? `Reset: ยกเลิกใบเสร็จ ${inv.receiptNo}` : 'ยังไม่ได้ออกใบเสร็จ',
+                    },
+                    canDelete && {
+                      label: 'Delete',
+                      icon: <Trash2 size={16} />,
+                      onClick: () => onDelete(inv.id),
+                      disabled: inv.status === 'paid',
+                      title: inv.status === 'paid' ? 'ลบไม่ได้: ออกใบเสร็จแล้ว' : 'Delete',
+                      danger: true,
+                    },
+                  ]} />
                 </td>
               </tr>
             ))}
@@ -152,7 +150,7 @@ const blankInvoiceItem = () => ({ productId: '', productName: '', productCode: '
 
 // Create a new invoice directly (not from a quotation). App assigns id/no/status.
 // initial: optional starting values (e.g. copied from a quotation). sourceQuotationNo: shown in the title.
-export function InvoiceForm({ customers, employees, products, formatDate, formatCurrency, computeTotals, onSave, onCancel, onSaveContact, initial, sourceQuotationNo, theme }) {
+export function InvoiceForm({ customers, employees, products, formatDate, formatCurrency, computeTotals, onSave, onCancel, onSaveContact, initial, sourceQuotationNo, editNo, theme }) {
   const [local, setLocal] = useState(() => ({
     customerId: '', invdate: formatDate(new Date()), dueDate: '',
     salespersonId: '', projectName: '', paymentTerms: '', note: '',
@@ -173,17 +171,21 @@ export function InvoiceForm({ customers, employees, products, formatDate, format
 
   const setItems = (fn) => setLocal((prev) => ({ ...prev, items: fn(prev.items) }));
 
-  const pickProduct = (index, productId) => setItems((items) => items.map((it, i) => {
+  // Item code: an exact product code fills name, unit, description and price from the product list.
+  // Any other code (or none) is kept as typed, so items not in stock can be entered by hand.
+  const setItemCode = (index, code) => setItems((items) => items.map((it, i) => {
     if (i !== index) return it;
-    const p = products.find((x) => x.id === productId);
-    if (!p) return { ...blankInvoiceItem() };
-    const qty = Number(it.qty || 0);
+    const wanted = code.trim().toLowerCase();
+    const p = wanted ? products.find((x) => String(x.code || '').trim().toLowerCase() === wanted) : null;
+    if (!p) return { ...it, productId: '', productCode: code };
     return {
       ...it,
-      productId: p.id, productName: p.name, productCode: p.code, unit: p.unit,
-      description: p.name, unitPrice: p.price, amount: qty * p.price,
+      productId: p.id, productCode: p.code, productName: p.name, unit: p.unit || '',
+      description: p.name, unitPrice: p.price || 0, amount: Number(it.qty || 0) * Number(p.price || 0),
     };
   }));
+
+  const setItem = (index, field, value) => setItems((items) => items.map((it, i) => (i === index ? { ...it, [field]: value } : it)));
 
   const changeQtyOrPrice = (index, field, value) => setItems((items) => items.map((it, i) => {
     if (i !== index) return it;
@@ -236,7 +238,7 @@ export function InvoiceForm({ customers, employees, products, formatDate, format
   return (
     <div className="page doc-theme" style={themeStyle(theme)}>
       <div className="page-header">
-        <div className="page-title">{sourceQuotationNo ? `Create Invoice from ${sourceQuotationNo}` : 'Create Invoice'}</div>
+        <div className="page-title">{editNo ? `Edit Invoice ${editNo}` : sourceQuotationNo ? `Create Invoice from ${sourceQuotationNo}` : 'Create Invoice'}</div>
         <div className="page-actions">
           <button className="btn btn-outline" onClick={onCancel}>
             <ArrowLeft size={18} /> Back
@@ -333,11 +335,18 @@ export function InvoiceForm({ customers, employees, products, formatDate, format
               <Plus size={16} /> Add Item
             </button>
           </div>
+          <datalist id="inv-product-codes">
+            {products.map((p) => <option key={p.id} value={p.code}>{p.name}</option>)}
+          </datalist>
+          <div className="meta-line" style={{ marginBottom: 4 }}>
+            พิมพ์รหัสสินค้าเพื่อดึงข้อมูลจากสต็อก หรือไม่ใส่รหัสแล้วพิมพ์ชื่อสินค้า/บริการเองได้ (ไม่ตัดสต็อก)
+          </div>
           <table className="table">
             <thead>
               <tr>
                 <th style={{ width: '5%' }}>#</th>
-                <th>Product</th>
+                <th style={{ width: '12%' }}>Code</th>
+                <th>Product / Description</th>
                 <th className="text-end" style={{ width: '10%' }}>Qty</th>
                 <th style={{ width: '10%' }}>Unit</th>
                 <th className="text-end" style={{ width: '15%' }}>Unit Price</th>
@@ -350,13 +359,29 @@ export function InvoiceForm({ customers, employees, products, formatDate, format
                 <tr key={i}>
                   <td>{i + 1}</td>
                   <td>
-                    <select value={it.productId} onChange={(e) => pickProduct(i, e.target.value)}>
-                      <option value="">-- Select --</option>
-                      {products.map((p) => <option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}
-                    </select>
+                    <input
+                      list="inv-product-codes"
+                      placeholder="รหัส (ถ้ามี)"
+                      value={it.productCode || ''}
+                      onChange={(e) => setItemCode(i, e.target.value)}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      placeholder="ชื่อสินค้า/บริการ"
+                      value={it.productName || ''}
+                      onChange={(e) => setItem(i, 'productName', e.target.value)}
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"
+                      value={it.description || ''}
+                      onChange={(e) => setItem(i, 'description', e.target.value)}
+                      style={{ marginTop: 4, width: '100%' }}
+                    />
                   </td>
                   <td><input type="number" min="0" value={it.qty} onChange={(e) => changeQtyOrPrice(i, 'qty', e.target.value)} /></td>
-                  <td>{it.unit || '—'}</td>
+                  <td><input value={it.unit || ''} onChange={(e) => setItem(i, 'unit', e.target.value)} /></td>
                   <td><input type="number" step="0.01" value={it.unitPrice} onChange={(e) => changeQtyOrPrice(i, 'unitPrice', e.target.value)} /></td>
                   <td className="text-end">{formatCurrency(it.amount)}</td>
                   <td className="text-center">

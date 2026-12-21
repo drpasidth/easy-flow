@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { buildSalesJournalLines } from '../data/chartOfAccounts';
+import { readReferenceImage } from '../utils/referenceImage';
 
 const todayIso = () => {
   const d = new Date();
@@ -21,7 +22,23 @@ const overlay = {
 export default function PostJVModal({
   invoice, accounts, onConfirm, onCancel,
   buildLines = buildSalesJournalLines, subtitle, defaultDescription,
+  allowReference = false, referenceLabel = 'รูปอ้างอิง (Reference image)',
 }) {
+  // Optional reference image (e.g. supplier invoice), saved with the journal entry.
+  const [reference, setReference] = useState(null);
+  const [refError, setRefError] = useState('');
+  const pickReference = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setRefError('');
+      setReference(await readReferenceImage(file));
+    } catch (err) {
+      setRefError(err.message);
+    }
+  };
+
   const postable = useMemo(
     () => accounts.filter((a) => a.postable !== false && !a.header),
     [accounts],
@@ -80,6 +97,7 @@ export default function PostJVModal({
     onConfirm({
       date,
       description: description.trim(),
+      ...(allowReference && reference ? { reference } : {}),
       lines: used.map((l) => {
         const acc = postable.find((a) => String(a.code) === String(l.code));
         return {
@@ -161,6 +179,26 @@ export default function PostJVModal({
         </table>
 
         <div><button className="btn btn-outline btn-sm" onClick={addLine}>+ Add line</button></div>
+
+        {allowReference && (
+          <div style={{ display: 'grid', gap: 8, borderTop: '1px solid #e5e7eb', paddingTop: 12 }}>
+            <label>{referenceLabel}</label>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input type="file" accept="image/*" onChange={pickReference} />
+              {reference && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setReference(null)}>Remove image</button>
+              )}
+            </div>
+            {reference && (
+              <img
+                src={reference.dataUrl}
+                alt={reference.name}
+                style={{ maxWidth: '100%', maxHeight: 320, objectFit: 'contain', border: '1px solid #e5e7eb', borderRadius: 6 }}
+              />
+            )}
+            {refError && <div style={{ color: '#dc2626', fontSize: 13 }}>{refError}</div>}
+          </div>
+        )}
         {error && <div style={{ color: '#dc2626', fontSize: 13 }}>{error}</div>}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

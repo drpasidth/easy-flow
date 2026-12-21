@@ -1,5 +1,6 @@
 import React from 'react';
-import { Trash2, Printer, Plus, Save, ArrowLeft, Edit } from 'lucide-react';
+import { Trash2, Printer, Plus, Save, ArrowLeft, Edit, Receipt } from 'lucide-react';
+import ActionMenu from './ActionMenu';
 import { useAuth } from './AuthGate';
 import Pagination, { usePagination } from './Pagination';
 import { PrintToolbar, DocHeader, Totals, SignatureFooter } from './PrintDocuments';
@@ -90,30 +91,31 @@ export function ReceiptsList({ receipts, formatDateTH, formatCurrency, onAdd, on
                 <td className="text-end">{formatCurrency(rc.total)}</td>
                 <td style={{ color: STATUS_COLORS[status], fontWeight: 600 }}>{STATUS_LABELS[status]}</td>
                 <td className="text-center">
-                  {onPostJV && (
-                    <button
-                      className={rc.jvNo ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
-                      onClick={() => setJvReceipt(rc)}
-                      disabled={!!rc.jvNo}
-                      title={rc.jvNo ? `Posted to JV: ${rc.jvNo}` : 'Post to JV'}
-                      style={{ marginRight: 6 }}
-                    >
-                      {rc.jvNo ? 'Posted to JV' : 'Post to JV'}
-                    </button>
-                  )}
-                  {canEdit && onEdit && (
-                    <button className="btn btn-outline btn-sm" onClick={() => onEdit(rc)} title="Edit / Record payment">
-                      <Edit size={16} />
-                    </button>
-                  )}
-                  <button className="btn btn-outline btn-sm" onClick={() => onPrint(rc)} title="Print">
-                    <Printer size={16} />
-                  </button>
-                  {canDelete && (
-                    <button className="btn btn-outline btn-sm" style={{ color: '#dc2626' }} onClick={() => onDelete(rc.id)} title="Delete">
-                      <Trash2 size={16} />
-                    </button>
-                  )}
+                  <ActionMenu items={[
+                    onPostJV && {
+                      label: rc.jvNo ? 'Posted to JV' : 'Post to JV',
+                      icon: <Receipt size={16} />,
+                      onClick: () => setJvReceipt(rc),
+                      disabled: !!rc.jvNo,
+                      title: rc.jvNo ? `Posted to JV: ${rc.jvNo}` : 'Post to JV',
+                    },
+                    canEdit && onEdit && {
+                      label: 'Edit / Record payment',
+                      icon: <Edit size={16} />,
+                      onClick: () => onEdit(rc),
+                    },
+                    {
+                      label: 'Print',
+                      icon: <Printer size={16} />,
+                      onClick: () => onPrint(rc),
+                    },
+                    canDelete && {
+                      label: 'Delete',
+                      icon: <Trash2 size={16} />,
+                      onClick: () => onDelete(rc.id),
+                      danger: true,
+                    },
+                  ]} />
                 </td>
               </tr>
               );

@@ -28,6 +28,9 @@ const TENANT_TRANSACTION_COLLECTIONS = [
   'journals',
   'stockMovements',
   'creditDebitNotes',
+  'paymentOrders',
+  'whtRecords',
+  'incomeReceipts',
 ];
 
 // True only for an owner account with role "superuser" and the matching password.

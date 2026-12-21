@@ -538,6 +538,22 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       </div>
 
       <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="card-title" style={{ marginBottom: '0.5rem' }}>Stock Settings</div>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={!!form.allowNegativeStock}
+            onChange={(e) => set('allowNegativeStock', e.target.checked)}
+          />
+          สต็อกติดลบได้ (Allow negative stock)
+        </label>
+        <div className="meta-line" style={{ marginTop: '0.5rem' }}>
+          Off (default): an issue cannot be more than the stock on hand. On: an issue is allowed even when stock is not enough,
+          and the balance goes negative. Transfers between locations still need enough stock.
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
         <div className="card-title" style={{ marginBottom: '0.5rem' }}>Document Numbering</div>
         <div className="meta-line" style={{ marginBottom: '1rem' }}>
           Prefix and starting number for each document type. The first new document gets the starting number

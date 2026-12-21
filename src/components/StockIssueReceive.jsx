@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { locationOnHand, UNASSIGNED } from '../utils/stockLocations';
+import React, { useEffect, useState } from 'react';
+import { locationOnHand, lotBalances, UNASSIGNED } from '../utils/stockLocations';
 import { findProductByBarcode, BARCODE_TYPES } from '../utils/barcodeLookup';
 import Pagination, { usePagination } from './Pagination';
 
@@ -36,11 +36,11 @@ export function dateRangeBounds(range, now = new Date()) {
     default: return null;
   }
 }
-const EMPTY = { date: todayStr(), productId: '', location: '', qty: 1, ref: '', note: '' };
+const EMPTY = { date: todayStr(), productId: '', location: '', lot: '', qty: 1, ref: '', note: '' };
 
 // Manual stock receive / issue by location, scan receiving, plus a log of all stock movements.
 // Delivery Notes also issue stock (see App.jsx).
-export default function StockIssueReceive({ products, purchaseOrders = [], movements, stockLocations, onMoveStock, onReceiveScanned, onReceivePo, onDeleteMovement }) {
+export default function StockIssueReceive({ products, purchaseOrders = [], deliveryNotes = [], issueRequest = null, movements, stockLocations, onMoveStock, onReceiveScanned, onReceivePo, onDeleteMovement }) {
   // PO numbers for the Reference dropdown ("--" = none).
   const poOptions = purchaseOrders.map((o) => ({ value: o.no, label: `${o.no}${o.vendorName ? ` - ${o.vendorName}` : ''}` }));
   const PoSelect = ({ value, onChange }) => (
@@ -48,6 +48,15 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
       <option value="">-- ไม่มี (--) --</option>
       {poOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
       {value && !poOptions.some((p) => p.value === value) && <option value={value}>{value}</option>}
+    </select>
+  );
+  // Delivery Note numbers for the Reference dropdown on Issue ("--" = none).
+  const dnOptions = deliveryNotes.map((d) => ({ value: d.no, label: `${d.no}${d.customerName ? ` - ${d.customerName}` : ''}${d.status === 'issued' ? ' (ตัดสต็อกแล้ว)' : ''}` }));
+  const DnSelect = ({ value, onChange }) => (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">-- ไม่มี (--) --</option>
+      {dnOptions.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+      {value && !dnOptions.some((d) => d.value === value) && <option value={value}>{value}</option>}
     </select>
   );
   const [movError, setMovError] = useState('');
@@ -64,9 +73,16 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
     setMovError(err || '');
   };
 
-  const [mode, setMode] = useState('receive'); // 'receive' | 'issue' | 'scan'
-  const [form, setForm] = useState(EMPTY);
+  // A request from a Delivery Note (Issue button) opens Issue mode with that DN as the reference.
+  const [mode, setMode] = useState(issueRequest ? 'issue' : 'receive'); // 'receive' | 'issue' | 'scan'
+  const [form, setForm] = useState(issueRequest ? { ...EMPTY, ref: issueRequest.ref } : EMPTY);
   const [error, setError] = useState('');
+  useEffect(() => {
+    if (!issueRequest) return;
+    setMode('issue');
+    setForm({ ...EMPTY, ref: issueRequest.ref });
+    setError('');
+  }, [issueRequest]);
   const [filter, setFilter] = useState('all');
   const [range, setRange] = useState('all'); // date interval preset for the movement list
   const [dateFrom, setDateFrom] = useState(''); // YYYY-MM-DD, inclusive ('' = no limit)
@@ -88,6 +104,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
   // Scan receiving page
   const [scanLoc, setScanLoc] = useState('');     // destination warehouse / location
   const [scanRef, setScanRef] = useState('');
+  const [scanLot, setScanLot] = useState('');     // Lot / Batch no. for the scanned items (optional)
   const [scanType, setScanType] = useState('auto'); // which barcode the scanner reads
   const [scanInput, setScanInput] = useState('');
   const [scanError, setScanError] = useState('');
@@ -102,7 +119,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
     if (!hit) {
       setScanMsg(`ไม่พบสินค้าจากบาร์โค้ด ${scan.trim()}`);
     } else {
-      setForm({ ...form, productId: hit.id, location: '' });
+      setForm({ ...form, productId: hit.id, location: '', lot: '' });
       setError('');
       setScanMsg(`สแกนพบสินค้า: ${hit.code} - ${hit.name}`);
     }
@@ -122,11 +139,12 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
     setScanError('');
     setScanMsgOk('');
     setScanRows((rows) => {
-      const i = rows.findIndex((r) => r.productId === hit.id && r.location === scanLoc);
+      const lot = scanLot.trim();
+      const i = rows.findIndex((r) => r.productId === hit.id && r.location === scanLoc && (r.lot || '') === lot);
       if (i >= 0) return rows.map((r, j) => (j === i ? { ...r, qty: r.qty + 1 } : r));
       return [...rows, {
         key: `${Date.now()}-${Math.random()}`, productId: hit.id, code: hit.code,
-        name: hit.name, unit: hit.unit || '', location: scanLoc, qty: 1,
+        name: hit.name, unit: hit.unit || '', location: scanLoc, lot, qty: 1,
         barcode: hit.barcode || code, // saved product barcode, or the value that was scanned
       }];
     });
@@ -142,13 +160,17 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
   const submitScanRows = () => {
     if (scanRows.length === 0) return setScanError('ยังไม่มีรายการที่จะบันทึก');
     const err = onReceiveScanned(scanRows.map((r) => ({
-      productId: r.productId, qty: r.qty, location: r.location, ref: scanRef.trim(),
+      productId: r.productId, qty: r.qty, location: r.location, lot: r.lot || '', ref: scanRef.trim(),
     })));
     if (err) return setScanError(err);
     setScanMsgOk(`รับเข้า ${scanRows.length} รายการ (${scanRows.reduce((s, r) => s + r.qty, 0)} ชิ้น) เรียบร้อยแล้ว`);
     setScanRows([]);
     setScanError('');
   };
+
+  // Issue mode: the chosen Delivery Note's items, all shown so the user can see what to issue.
+  const selectedDN = mode === 'issue' && form.ref ? deliveryNotes.find((d) => d.no === form.ref) : null;
+  const dnItems = selectedDN ? (selectedDN.items || []) : [];
 
   const selected = products.find((p) => String(p.id) === String(form.productId));
   const selectedLoc = selected && form.location !== '' ? locationOnHand(selected, form.location) : null;
@@ -159,7 +181,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
     if (!form.location) return setError('กรุณาเลือกที่เก็บ');
     const err = onMoveStock(mode, {
       date: form.date, productId: selected.id, qty: form.qty, location: form.location,
-      ref: form.ref.trim(), note: form.note.trim(),
+      lot: form.lot.trim(), ref: form.ref.trim(), note: form.note.trim(),
     });
     if (err) return setError(err);
     setForm({ ...EMPTY, date: form.date, location: form.location });
@@ -185,8 +207,8 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-header" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button className={`btn btn-sm ${mode === 'receive' ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setMode('receive'); setError(''); }}>Receive</button>
-          <button className={`btn btn-sm ${mode === 'issue' ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setMode('issue'); setError(''); }}>Issue</button>
+          <button className={`btn btn-sm ${mode === 'receive' ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setMode('receive'); setError(''); setForm({ ...form, ref: '' }); }}>Receive</button>
+          <button className={`btn btn-sm ${mode === 'issue' ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setMode('issue'); setError(''); setForm({ ...form, ref: '' }); }}>Issue</button>
           <button className={`btn btn-sm ${mode === 'scan' ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setMode('scan'); setScanError(''); setScanMsgOk(''); }}>Scan receive</button>
         </div>
 
@@ -203,6 +225,14 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
               <div>
                 <label>Reference (PO no.)</label>
                 <PoSelect value={scanRef} onChange={setScanRef} />
+              </div>
+              <div>
+                <label>Lot / Batch no. (optional)</label>
+                <input
+                  placeholder="เช่น LOT-2026-001"
+                  value={scanLot}
+                  onChange={(e) => setScanLot(e.target.value)}
+                />
               </div>
               <div>
                 <label>Barcode type</label>
@@ -232,19 +262,21 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
                   <th>Code</th>
                   <th>Barcode</th>
                   <th>Product</th>
+                  <th>Lot / Batch</th>
                   <th className="text-end">Qty</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {scanRows.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center text-muted">ยังไม่มีรายการที่สแกน</td></tr>
+                  <tr><td colSpan={7} className="text-center text-muted">ยังไม่มีรายการที่สแกน</td></tr>
                 ) : pgScan.pageItems.map((r, i) => (
                   <tr key={r.key}>
                     <td>{(pgScan.page - 1) * pgScan.pageSize + i + 1}</td>
                     <td>{r.code}</td>
                     <td>{r.barcode || '—'}</td>
                     <td>{r.name}</td>
+                    <td>{r.lot || '—'}</td>
                     <td className="text-end">
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         <button className="btn btn-outline btn-sm" type="button" onClick={() => changeScanQty(r.key, -1)} disabled={r.qty <= 1} title="ลด 1">−</button>
@@ -261,7 +293,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
               {scanRows.length > 0 && (
                 <tfoot>
                   <tr>
-                    <td colSpan={4} className="text-end"><b>Total</b></td>
+                    <td colSpan={5} className="text-end"><b>Total</b></td>
                     <td className="text-end"><b>{scanTotalQty}</b></td>
                     <td></td>
                   </tr>
@@ -297,7 +329,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
           </div>
           <div style={{ gridColumn: 'span 2' }}>
             <label>Product *</label>
-            <select value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value, location: '' })}>
+            <select value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value, location: '', lot: '' })}>
               <option value="">-- เลือกสินค้า --</option>
               {products.map((p) => <option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}
             </select>
@@ -312,18 +344,45 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
             {selectedLoc !== null && <div className="text-muted" style={{ fontSize: '0.85em', marginTop: 4 }}>Here: {selectedLoc} {selected.unit}</div>}
           </div>
           <div>
+            {mode === 'receive' ? (
+              <>
+                <label>Lot / Batch no.</label>
+                <input placeholder="ไม่บังคับ" value={form.lot} onChange={(e) => setForm({ ...form, lot: e.target.value })} />
+              </>
+            ) : (
+              <>
+                <label>Lot / Batch</label>
+                <select value={form.lot} onChange={(e) => setForm({ ...form, lot: e.target.value })} disabled={!selected}>
+                  <option value="">-- ไม่ระบุ (ใช้ Lot เก่าสุดก่อน) --</option>
+                  {selected && lotBalances(selected, form.location === '' ? undefined : form.location).map((b) => (
+                    <option key={b.lot} value={b.lot}>{b.lot} (คงเหลือ {b.qty} {selected.unit})</option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
+          <div>
             <label>Quantity *</label>
             <input type="number" min="0" step="0.01" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} />
           </div>
           <div>
-            <label>Reference (PO no.)</label>
-            <PoSelect
-              value={form.ref}
-              onChange={(v) => {
-                setForm({ ...form, ref: v });
-                if (mode === 'receive' && v) openPoModal(v);
-              }}
-            />
+            {mode === 'issue' ? (
+              <>
+                <label>Reference (Delivery Note)</label>
+                <DnSelect value={form.ref} onChange={(v) => setForm({ ...form, ref: v })} />
+              </>
+            ) : (
+              <>
+                <label>Reference (PO no.)</label>
+                <PoSelect
+                  value={form.ref}
+                  onChange={(v) => {
+                    setForm({ ...form, ref: v });
+                    if (mode === 'receive' && v) openPoModal(v);
+                  }}
+                />
+              </>
+            )}
           </div>
           <div>
             <label>Note</label>
@@ -332,6 +391,40 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
         </div>
         {error && <div style={{ color: '#dc2626', marginTop: 8 }}>{error}</div>}
         {poMsg && <div style={{ color: '#16a34a', marginTop: 8 }}>{poMsg}</div>}
+        {selectedDN && (
+          <div style={{ marginTop: 12 }}>
+            <div className="text-muted" style={{ fontSize: '0.9em', marginBottom: 4 }}>
+              Items in {selectedDN.no}{selectedDN.customerName ? ` - ${selectedDN.customerName}` : ''} ({dnItems.length} items)
+            </div>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th style={{ width: 50 }}>No.</th>
+                  <th>Code</th>
+                  <th>Product</th>
+                  <th className="text-end">Qty</th>
+                  <th>Unit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dnItems.length === 0 ? (
+                  <tr><td colSpan={5} className="text-center text-muted">ไม่มีรายการในใบส่งของนี้</td></tr>
+                ) : dnItems.map((it, i) => (
+                  <tr key={`${it.productId || it.productName || 'row'}-${i}`}>
+                    <td>{i + 1}</td>
+                    <td>{it.productCode || '—'}</td>
+                    <td>
+                      {it.productName || '—'}
+                      {it.description && <div className="text-muted" style={{ fontSize: '0.85em' }}>{it.description}</div>}
+                    </td>
+                    <td className="text-end">{it.qty}</td>
+                    <td>{it.unit || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
           <button className="btn btn-primary" onClick={handleSubmit}>{mode === 'receive' ? 'Receive stock' : 'Issue stock'}</button>
           <span className="text-muted" style={{ fontSize: '0.9em' }}>
@@ -368,6 +461,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
               <th>Code</th>
               <th>Product</th>
               <th>Location</th>
+              <th>Lot / Batch</th>
               <th className="text-end">Qty</th>
               <th>Reference</th>
               <th>Note</th>
@@ -376,7 +470,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
           </thead>
           <tbody>
             {shown.length === 0 ? (
-              <tr><td colSpan={9} className="text-center text-muted">No stock movements</td></tr>
+              <tr><td colSpan={10} className="text-center text-muted">No stock movements</td></tr>
             ) : pgMov.pageItems.map((m) => (
               <tr key={m.id}>
                 <td>{m.date}</td>
@@ -388,6 +482,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], movem
                 <td>{m.productCode}</td>
                 <td>{m.productName}</td>
                 <td>{m.type === 'transfer' ? `${locName(m.location)} → ${locName(m.toLocation)}` : locName(m.location)}</td>
+                <td>{m.lot || (m.pieces && m.pieces.some((x) => x.lot) ? m.pieces.filter((x) => x.lot).map((x) => x.lot).join(', ') : '—')}</td>
                 <td className="text-end">{m.type === 'issue' ? '-' : m.type === 'transfer' ? '' : '+'}{m.qty}</td>
                 <td>{m.ref || '—'}</td>
                 <td>{m.note || '—'}</td>
@@ -431,7 +526,7 @@ function PoReceiveModal({ po, products, stockLocations, onClose, onTransfer }) {
     return {
       key: `po-${i}`, fromPo: true, productId: it.productId,
       code: p?.code || '', name: p?.name || it.description || '', unit: it.unit || p?.unit || '',
-      orderedQty: Number(it.qty) || 0, qty: Number(it.qty) || 0, location: '',
+      orderedQty: Number(it.qty) || 0, qty: Number(it.qty) || 0, location: '', lot: '',
       unitCost: Number(it.unitCost) || 0,
     };
   }));
@@ -445,7 +540,7 @@ function PoReceiveModal({ po, products, stockLocations, onClose, onTransfer }) {
     if (!p) return;
     setRows((rs) => [...rs, {
       key: `x-${Date.now()}`, fromPo: false, productId: p.id, code: p.code, name: p.name,
-      unit: p.unit || '', orderedQty: 0, qty: 1, location: '', unitCost: 0,
+      unit: p.unit || '', orderedQty: 0, qty: 1, location: '', lot: '', unitCost: 0,
     }]);
     setAddId('');
   };
@@ -464,7 +559,7 @@ function PoReceiveModal({ po, products, stockLocations, onClose, onTransfer }) {
   const submit = () => {
     const lines = rows
       .filter((r) => Number(r.qty) > 0)
-      .map((r) => ({ productId: r.productId, qty: Number(r.qty), location: r.location, ref: po.no, unitCost: r.unitCost }));
+      .map((r) => ({ productId: r.productId, qty: Number(r.qty), location: r.location, lot: (r.lot || '').trim(), ref: po.no, unitCost: r.unitCost }));
     if (lines.length === 0) return setError('ไม่มีจำนวนที่จะรับเข้าสต็อก');
     if (lines.some((l) => !l.location)) return setError('กรุณาเลือกที่เก็บให้ครบทุกรายการที่รับเข้า');
     if (issues.length) {
@@ -509,12 +604,13 @@ function PoReceiveModal({ po, products, stockLocations, onClose, onTransfer }) {
               <th className="text-end">Ordered</th>
               <th className="text-end" style={{ width: 110 }}>Received</th>
               <th style={{ width: 200 }}>Location *</th>
+              <th style={{ width: 140 }}>Lot / Batch</th>
               <th>Status</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="text-center text-muted">ไม่มีรายการ</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={9} className="text-center text-muted">ไม่มีรายการ</td></tr>}
             {rows.map((r, i) => {
               const s = statusOf(r);
               return (
@@ -531,6 +627,9 @@ function PoReceiveModal({ po, products, stockLocations, onClose, onTransfer }) {
                       <option value="">-- เลือกที่เก็บ --</option>
                       {stockLocations.map((l) => <option key={l.code} value={l.code}>{l.code} - {l.name}</option>)}
                     </select>
+                  </td>
+                  <td style={cell}>
+                    <input placeholder="ไม่บังคับ" value={r.lot || ''} onChange={(e) => setRow(r.key, { lot: e.target.value })} />
                   </td>
                   <td style={{ ...cell, color: s.bad ? '#b45309' : '#166534', fontSize: '0.9em' }}>{s.text}</td>
                   <td style={cell}>

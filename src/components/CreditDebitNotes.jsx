@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Plus, Edit, Trash2, Save, ArrowLeft } from 'lucide-react';
+import { Plus, Edit, Trash2, Save, ArrowLeft, Printer } from 'lucide-react';
 import { useAuth } from './AuthGate';
+import ActionMenu from './ActionMenu';
 import DocCopies from './DocCopies';
 import { DocHeader, Totals, SignatureFooter, PrintToolbar } from './PrintDocuments';
 import { getDocThemeColor, themeStyle } from '../utils/docTheme';
@@ -93,14 +94,18 @@ export function CreditDebitNotesList({ notes, formatDateTH, onAdd, onEdit, onPri
                   <td>{cn.reason || '—'}</td>
                   <td className="text-end">{money(cn.total)}</td>
                   <td className="text-center">
-                    <button className="btn btn-outline btn-sm" onClick={() => onPrint(cn)} title="Print">
-                      Print
-                    </button>
-                    {canEdit && (
-                      <button className="btn btn-outline btn-sm" onClick={() => onEdit(cn)} title="Edit">
-                        <Edit size={16} />
-                      </button>
-                    )}
+                    <ActionMenu items={[
+                      {
+                        label: 'Print',
+                        icon: <Printer size={16} />,
+                        onClick: () => onPrint(cn),
+                      },
+                      canEdit && {
+                        label: 'Edit',
+                        icon: <Edit size={16} />,
+                        onClick: () => onEdit(cn),
+                      },
+                    ]} />
                   </td>
                 </tr>
               ))

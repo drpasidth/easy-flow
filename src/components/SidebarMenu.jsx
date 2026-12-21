@@ -99,6 +99,16 @@ const SIDEBAR_GROUPS = [
     ],
   },
   {
+    key: 'financial_management',
+    label: 'บริหารการเงิน',
+    shortLabel: 'Finance',
+    icon: DollarSign,
+    items: [
+      { key: 'payment_orders', label: 'Payment Order (ใบสั่งจ่าย)', shortLabel: 'Payment', icon: FileText, route: 'payment_orders' },
+      { key: 'payment_receipts', label: 'Receipt (ใบรับเงิน)', shortLabel: 'Receipt', icon: FileText, route: 'payment_receipts' },
+    ],
+  },
+  {
     key: 'sales',
     label: 'Sales',
     shortLabel: 'Sales',
@@ -125,6 +135,18 @@ const SIDEBAR_GROUPS = [
       { key: 'profit_loss', label: 'Profit & Loss', shortLabel: 'P&L', icon: BarChart3, route: 'profit_loss' },
       { key: 'balance_sheet', label: 'Balance Sheet', shortLabel: 'Bal Sheet', icon: BarChart3, route: 'balance_sheet' },
       { key: 'financial_ratios', label: 'Financial Ratios', shortLabel: 'Ratios', icon: BarChart3, route: 'financial_ratios' },
+    ],
+  },
+  {
+    key: 'tax',
+    label: 'Tax',
+    shortLabel: 'Tax',
+    icon: FileText,
+    items: [
+      { key: 'vat_output_report', label: 'Output VAT (ภาษีขาย)', shortLabel: 'Output VAT', icon: FileText, route: 'vat_output_report' },
+      { key: 'vat_input_report', label: 'Input VAT (ภาษีซื้อ)', shortLabel: 'Input VAT', icon: FileText, route: 'vat_input_report' },
+      { key: 'vat_pp30', label: 'ภ.พ.30 (สรุปยอด VAT)', shortLabel: 'PP.30', icon: FileText, route: 'vat_pp30' },
+      { key: 'wht_records', label: 'หัก ณ ที่จ่าย (WHT)', shortLabel: 'WHT', icon: FileText, route: 'wht_records' },
     ],
   },
 ];

@@ -35,6 +35,9 @@ export const COLLECTIONS = [
   'sessionSettings',
   'legalAcceptances',
   'creditDebitNotes',
+  'paymentOrders',
+  'whtRecords',
+  'incomeReceipts',
   'tenants',
   'supportMessages',
 ];

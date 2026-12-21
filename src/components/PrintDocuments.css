@@ -404,6 +404,27 @@
 .doc-tighter .section-divider { margin: 4px 0; }
 .doc-tighter .doc-table td { padding: 3px 8px; }
 
+/* Invoice / document header: keep the whole header (title, logo, company block) inside the sheet,
+   never clipped at the top of the preview. */
+.print-preview-content .doc-header,
+.doc-tighter .doc-header {
+  overflow: visible;
+  align-items: start;
+  padding-top: 8px;
+}
+.print-preview-content .doc-header-left,
+.print-preview-content .doc-header-right,
+.doc-tighter .doc-header-left,
+.doc-tighter .doc-header-right {
+  justify-content: flex-start;
+  min-height: 0;
+  overflow: visible;
+}
+.doc-tighter .doc-title {
+  line-height: 1.2 !important;
+  margin-top: 0;
+}
+
 /* Compact variant: fits long sales orders on one A4 page */
 .doc-compact {
   font-size: 11px;

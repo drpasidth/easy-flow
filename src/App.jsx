@@ -18,18 +18,27 @@ import Products from './components/Products';
 import StockIssueReceive from './components/StockIssueReceive';
 import { PrintPreviewModal } from './components/PrintDocuments';
 import { InvoicesList, InvoicePrint, InvoiceForm } from './components/Invoices';
+import ActionMenu from './components/ActionMenu';
 import { ReceiptsList, ReceiptPrint, ReceiptForm } from './components/Receipts';
 import { CreditDebitNotePrint } from './components/CreditDebitNotes';
 import SalesHistory from './components/SalesHistory';
 import SalesReport from './components/SalesReport';
+import VatReport from './components/VatReport';
+import PP30Report from './components/PP30Report';
+import InventoryReports from './components/InventoryReports';
 import SalesReceivables from './components/SalesReceivables';
 import PurchaseOrders from './components/PurchaseOrders';
 import AccountPayables from './components/AccountPayables';
+import PaymentOrders from './components/PaymentOrders';
+import IncomeReceipts from './components/IncomeReceipts';
+import { buildPaymentOrderLines, buildIncomeReceiptLines } from './utils/bankPosting';
+import WhtRecords from './components/WhtRecords';
+import { whtRecordsFromPaymentOrder, isPaymentOrderRecord } from './utils/wht';
 import DocCopies from './components/DocCopies';
 import CompanySettings from './components/CompanySettings';
 import { budgetYearRange, BUDGET_DATE_FIELDS, isInBudgetYear } from './utils/budgetYear';
 import ProductDetail from './components/ProductDetail';
-import { UNASSIGNED, locationMap, locationOnHand, allocateIssue, applyAllocation, transferStock } from './utils/stockLocations';
+import { UNASSIGNED, locationMap, locationOnHand, lotQtyAt, allocateIssue, applyAllocation, moveAllocation, pieceAvailable } from './utils/stockLocations';
 import { getDocThemeColor, themeStyle } from './utils/docTheme';
 import './App.css';
 import usePersistentState from './data/usePersistentState';
@@ -148,6 +157,64 @@ function App() {
   };
   const deletePurchaseOrder = (id) => setPurchaseOrders(purchaseOrders.filter((o) => o.id !== id));
 
+  // Payment orders (ใบสั่งจ่าย) and withholding tax records (Tax > หัก ณ ที่จ่าย).
+  // WHT lines of a payment order are stored as WHT records, so they are replaced on every save.
+  const [paymentOrders, setPaymentOrders] = usePersistentState('paymentOrders', []);
+  const [whtRecords, setWhtRecords] = usePersistentState('whtRecords', []);
+  // A new transfer (โอนเงิน) is staged in Virtual Journals (VJ) and the user is taken there, like other manual entries.
+  const postTransferToVJ = (je) => {
+    const entry = addJournalEntry({ id: Date.now(), ...je });
+    const target = entry.posted ? 'journals' : 'virtual_journals';
+    setJournalNotice({
+      view: target,
+      text: entry.posted
+        ? `บันทึกรายการ ${entry.no} ลงสมุดรายวัน (Journals) แล้ว`
+        : `บันทึกรายการ ${entry.no} เป็นสมุดรายวันเสมือนแล้ว กด Post เพื่อลงสมุดรายวัน`,
+    });
+    setView(target);
+  };
+  const savePaymentOrder = (rec) => {
+    const isNew = !paymentOrders.some((o) => o.id === rec.id);
+    if (isNew) setPaymentOrders([rec, ...paymentOrders]);
+    else setPaymentOrders(paymentOrders.map((o) => (o.id === rec.id ? rec : o)));
+    setWhtRecords((prev) => [...prev.filter((r) => !isPaymentOrderRecord(r, rec.id)), ...whtRecordsFromPaymentOrder(rec)]);
+    // Every new payment order is staged in Virtual Journals (cash uses 1110, transfer/cheque use the selected bank).
+    if (isNew) {
+      postTransferToVJ({
+        date: rec.date,
+        ref: rec.no,
+        description: `ใบสั่งจ่าย ${rec.no} ${rec.vendorName || ''}`.trim(),
+        lines: buildPaymentOrderLines(rec, rec.bankCode, chartOfAccounts),
+      });
+    }
+  };
+  const deletePaymentOrder = (id) => {
+    setPaymentOrders((prev) => prev.filter((o) => o.id !== id));
+    setWhtRecords((prev) => prev.filter((r) => !isPaymentOrderRecord(r, id)));
+  };
+  const saveWhtRecord = (rec) => {
+    setWhtRecords((prev) => (prev.some((r) => r.id === rec.id) ? prev.map((r) => (r.id === rec.id ? rec : r)) : [rec, ...prev]));
+  };
+  const deleteWhtRecord = (id) => setWhtRecords((prev) => prev.filter((r) => r.id !== id));
+
+  // Receipts (ใบรับเงิน): money received from customers or refunds (retention, other).
+  const [incomeReceipts, setIncomeReceipts] = usePersistentState('incomeReceipts', []);
+  const saveIncomeReceipt = (rec) => {
+    const isNew = !incomeReceipts.some((r) => r.id === rec.id);
+    if (isNew) setIncomeReceipts([rec, ...incomeReceipts]);
+    else setIncomeReceipts(incomeReceipts.map((r) => (r.id === rec.id ? rec : r)));
+    // Every new receipt is staged in Virtual Journals (cash uses 1110, transfer/cheque use the selected bank).
+    if (isNew) {
+      postTransferToVJ({
+        date: rec.date,
+        ref: rec.no,
+        description: `ใบรับเงิน ${rec.no} ${rec.contactName || ''}`.trim(),
+        lines: buildIncomeReceiptLines(rec, rec.bankCode, chartOfAccounts),
+      });
+    }
+  };
+  const deleteIncomeReceipt = (id) => setIncomeReceipts(incomeReceipts.filter((r) => r.id !== id));
+
   const saveContact = (rec) => {
     if (rec.id) {
       setContactList(contactList.map((c) => (c.id === rec.id ? rec : c)));
@@ -262,7 +329,15 @@ function App() {
   });
 
   // Saves a new invoice. If it came from a quotation, links the quotation to it.
+  const [editingInvoice, setEditingInvoice] = useState(null);
   const saveInvoice = (form) => {
+    if (editingInvoice) {
+      // Edit: keep id, number, quotation link, status and receipt link of the existing invoice.
+      setInvoices(invoices.map((x) => (x.id === editingInvoice.id ? { ...x, ...form } : x)));
+      setEditingInvoice(null);
+      setView('invoices');
+      return;
+    }
     const qt = convertingQT;
     const inv = {
       ...form,
@@ -283,6 +358,10 @@ function App() {
   const cancelInvoiceForm = () => {
     const fromQT = convertingQT;
     setConvertingQT(null);
+    if (editingInvoice) {
+      setEditingInvoice(null);
+      return setView('invoices');
+    }
     setView(fromQT ? 'quotations' : 'invoices');
   };
 
@@ -1007,7 +1086,15 @@ function App() {
     setNewDN({ ...newDN, items });
   };
 
+  // Issue button on a delivery note: opens Stock Issue/Receive in Issue mode with this DN as the reference.
+  const [stockIssueRequest, setStockIssueRequest] = useState(null);
+  const openStockIssueForDN = (dn) => {
+    setStockIssueRequest({ ref: dn.no, nonce: Date.now() });
+    setView('stock');
+  };
+
   // Issue stock: deducts on-hand for each product on the delivery note and logs the movements.
+  // (No longer wired to the DN list; kept for reference.)
   const issueDeliveryNote = (dn) => {
     if (dn.status === 'issued') return window.alert('ใบส่งของนี้ตัดสต็อกแล้ว');
     const lines = (dn.items || [])
@@ -1037,7 +1124,7 @@ function App() {
       alloc.forEach((a, j) => moves.push({
         id: `mv-${Date.now()}-${k}-${j}`, type: 'issue', date: dn.dndate, createdAt: now,
         productId: p.id, productCode: p.code, productName: p.name,
-        unit: p.unit || l.it.unit || '', qty: a.qty, location: a.loc, ref: dn.no, note: dn.soNo ? `SO ${dn.soNo}` : '',
+        unit: p.unit || l.it.unit || '', qty: a.qty, location: a.loc, lot: a.lot || '', ref: dn.no, note: dn.soNo ? `SO ${dn.soNo}` : '',
       }));
       working = working.map((x) => (x.id === p.id ? applyAllocation(x, alloc, -1) : x));
     }
@@ -1061,35 +1148,40 @@ function App() {
   };
 
   // Receive / issue (manual). Returns an error message, or null on success.
-  const moveStock = (type, { date, productId, qty, ref, note, location, toLocation }) => {
+  // lot (optional): receive stores it on the stock; issue/relocate take that lot (or oldest lots first if empty).
+  const moveStock = (type, { date, productId, qty, ref, note, location, toLocation, lot }) => {
     const p = products.find((x) => String(x.id) === String(productId));
     if (!p) return 'กรุณาเลือกสินค้า';
     const q = Number(qty);
     if (!(q > 0)) return 'จำนวนต้องมากกว่า 0';
+    const lotNo = (lot || '').trim();
+    const lotMsg = lotNo ? ` ของ Lot ${lotNo}` : '';
     if (type === 'transfer') {
       if (toLocation === undefined || toLocation === location) return 'กรุณาเลือกที่เก็บปลายทางให้ต่างจากต้นทาง';
-      if (locationOnHand(p, location) < q) return `สต็อกไม่พอใน ${location || 'Unassigned'} (มี ${locationOnHand(p, location)})`;
+      const pieces = allocateIssue(p, q, location, lotNo);
+      if (!pieces) return `สต็อก${lotMsg}ไม่พอใน ${location || 'Unassigned'} (มี ${lotNo ? lotQtyAt(p, location, lotNo) : locationOnHand(p, location)})`;
       const now = new Date().toISOString();
-      setProducts(products.map((x) => (x.id === p.id ? transferStock(x, q, location, toLocation) : x)));
+      setProducts(products.map((x) => (x.id === p.id ? moveAllocation(x, pieces, location, toLocation) : x)));
       setStockMovements([{
         id: `mv-${Date.now()}`, type: 'transfer', date, createdAt: now,
         productId: p.id, productCode: p.code, productName: p.name, unit: p.unit || '',
-        qty: q, location, toLocation, ref, note,
+        qty: q, location, toLocation, lot: lotNo, pieces: pieces.map(({ lot: l, qty: n }) => ({ lot: l, qty: n })), ref, note,
       }, ...stockMovements]);
       return null;
     }
     let alloc;
     if (type === 'receive') {
-      alloc = [{ loc: location ?? UNASSIGNED, qty: q }];
+      alloc = [{ loc: location ?? UNASSIGNED, lot: lotNo, qty: q }];
     } else {
-      alloc = allocateIssue(p, q, location ?? undefined);
-      if (!alloc) return `สต็อกไม่พอในที่เก็บ ${location || 'Unassigned'} (มี ${locationOnHand(p, location)})`;
+      // Issue may go below zero only if the company setting "allow negative stock" is on.
+      alloc = allocateIssue(p, q, location ?? undefined, lotNo, !!company.allowNegativeStock);
+      if (!alloc) return `สต็อก${lotMsg}ไม่พอในที่เก็บ ${location || 'Unassigned'} (มี ${lotNo ? lotQtyAt(p, location, lotNo) : locationOnHand(p, location)})`;
     }
     const now = new Date().toISOString();
     const moves = alloc.map((a, k) => ({
       id: `mv-${Date.now()}-${k}`, type, date, createdAt: now,
       productId: p.id, productCode: p.code, productName: p.name, unit: p.unit || '',
-      qty: a.qty, location: a.loc, ref, note,
+      qty: a.qty, location: a.loc, lot: a.lot || '', ref, note,
     }));
     setProducts(products.map((x) => (x.id === p.id ? applyAllocation(x, alloc, type === 'receive' ? 1 : -1) : x)));
     setStockMovements([...moves, ...stockMovements]);
@@ -1103,22 +1195,26 @@ function App() {
     const p = products.find((x) => String(x.id) === String(mv.productId));
     if (!p) return 'ไม่พบสินค้าของรายการนี้';
     const q = Number(mv.qty) || 0;
+    const piece = { loc: mv.location, lot: mv.lot || '', qty: q };
     let updated;
     if (mv.type === 'transfer') {
       // Move back: toLocation -> location
-      if (locationOnHand(p, mv.toLocation) < q) {
-        return `ลบไม่ได้: สต็อกใน ${mv.toLocation || 'Unassigned'} ไม่พอ (มี ${locationOnHand(p, mv.toLocation)})`;
+      const back = (mv.pieces && mv.pieces.length ? mv.pieces : [{ lot: mv.lot || '', qty: q }])
+        .map((x) => ({ loc: mv.toLocation, lot: x.lot || '', qty: Number(x.qty) }));
+      const bad = back.find((x) => !pieceAvailable(p, x));
+      if (bad) {
+        return `ลบไม่ได้: สต็อก${bad.lot ? ` Lot ${bad.lot}` : ''}ใน ${mv.toLocation || 'Unassigned'} ไม่พอ`;
       }
-      updated = transferStock(p, q, mv.toLocation, mv.location);
+      updated = moveAllocation(p, back, mv.toLocation, mv.location);
     } else if (mv.type === 'receive') {
       // Undo a receipt: stock goes out of that location
-      if (locationOnHand(p, mv.location) < q) {
-        return `ลบไม่ได้: สต็อกใน ${mv.location || 'Unassigned'} ไม่พอ (มี ${locationOnHand(p, mv.location)})`;
+      if (!pieceAvailable(p, piece)) {
+        return `ลบไม่ได้: สต็อก${piece.lot ? ` Lot ${piece.lot}` : ''}ใน ${mv.location || 'Unassigned'} ไม่พอ (มี ${locationOnHand(p, mv.location)})`;
       }
-      updated = applyAllocation(p, [{ loc: mv.location, qty: q }], -1);
+      updated = applyAllocation(p, [piece], -1);
     } else {
       // Undo an issue: stock comes back into that location
-      updated = applyAllocation(p, [{ loc: mv.location, qty: q }], 1);
+      updated = applyAllocation(p, [piece], 1);
     }
     setProducts(products.map((x) => (x.id === p.id ? updated : x)));
     setStockMovements(stockMovements.filter((m) => m.id !== id));
@@ -1179,11 +1275,12 @@ function App() {
       if (!(q > 0)) return 'จำนวนต้องมากกว่า 0';
       const p = working.find((x) => String(x.id) === String(ln.productId));
       if (!p) return 'ไม่พบสินค้า';
-      working = working.map((x) => (x.id === p.id ? applyAllocation(x, [{ loc: ln.location, qty: q }], 1) : x));
+      const lotNo = (ln.lot || '').trim();
+      working = working.map((x) => (x.id === p.id ? applyAllocation(x, [{ loc: ln.location, lot: lotNo, qty: q }], 1) : x));
       moves.push({
         id: `mv-${Date.now()}-${k}`, type: 'receive', date, createdAt: now,
         productId: p.id, productCode: p.code, productName: p.name, unit: p.unit || '',
-        qty: q, location: ln.location, ref: ln.ref || '', note: 'Scan receive',
+        qty: q, location: ln.location, lot: lotNo, ref: ln.ref || '', note: 'Scan receive',
       });
     }
     setProducts(working);
@@ -1305,7 +1402,7 @@ function App() {
             notes={deliveryNotes}
             formatDateTH={formatDateTH}
             onAdd={() => { setEditingDN(null); setView('delivery_note_form'); }}
-            onIssue={issueDeliveryNote}
+            onIssue={openStockIssueForDN}
             onEdit={(dn) => { setEditingDN(dn); setView('delivery_note_form'); }}
             onPrint={(dn) => { setEditingDN(dn); setView('delivery_note_print'); }}
           />
@@ -1371,6 +1468,14 @@ function App() {
         );
       case 'sales_report':
         return <SalesReport invoices={invoices} />;
+      case 'vat_output_report':
+        return <VatReport kind="output" invoices={invoices} creditDebitNotes={creditDebitNotes} companies={companyList} />;
+      case 'vat_input_report':
+        return <VatReport kind="input" bills={apBills} contacts={contactList} companies={companyList} />;
+      case 'vat_pp30':
+        return <PP30Report invoices={invoices} creditDebitNotes={creditDebitNotes} bills={apBills} contacts={contactList} companies={companyList} />;
+      case 'inventory_reports':
+        return <InventoryReports products={products} stockLocations={stockLocations} movements={stockMovements} />;
       case 'purchase_orders':
         return (
           <PurchaseOrders
@@ -1388,18 +1493,85 @@ function App() {
             canDelete={can('purchase_orders', 'delete')}
           />
         );
+      case 'payment_receipts':
+        return (
+          <IncomeReceipts
+            receipts={incomeReceipts}
+            contacts={contactList}
+            invoices={invoices}
+            accounts={chartOfAccounts}
+            company={company}
+            formatDateTH={formatDateTH}
+            onSave={saveIncomeReceipt}
+            onDelete={deleteIncomeReceipt}
+            canCreate={can('purchase_orders', 'create')}
+            canEdit={can('purchase_orders', 'edit')}
+            canDelete={can('purchase_orders', 'delete')}
+          />
+        );
+      case 'payment_orders':
+        return (
+          <PaymentOrders
+            kind="payment"
+            orders={paymentOrders}
+            accounts={chartOfAccounts}
+            whtRecords={whtRecords}
+            vendors={contactList.filter((c) => c.type === 'vendor' || c.type === 'both')}
+            purchaseOrders={purchaseOrders}
+            company={company}
+            formatDateTH={formatDateTH}
+            onSave={savePaymentOrder}
+            onDelete={deletePaymentOrder}
+            canCreate={can('purchase_orders', 'create')}
+            canEdit={can('purchase_orders', 'edit')}
+            canDelete={can('purchase_orders', 'delete')}
+          />
+        );
+      case 'wht_records':
+        return (
+          <WhtRecords
+            records={whtRecords}
+            company={company}
+            formatDateTH={formatDateTH}
+            onSave={saveWhtRecord}
+            onDelete={deleteWhtRecord}
+            canCreate={can('account_payables', 'create')}
+            canEdit={can('account_payables', 'edit')}
+            canDelete={can('account_payables', 'delete')}
+          />
+        );
       case 'account_payables':
         return (
           <AccountPayables
             bills={apBills}
             accounts={chartOfAccounts}
-            onPostPayment={(bill, edited) => addJournalEntry({
-              id: Date.now(),
-              date: edited.date,
-              ref: bill.billNo,
-              description: edited.description,
-              lines: edited.lines,
-            })}
+            onResetPayment={(bill) => {
+              // Delete the payment JV/VJ that was created for this bill (if any), then clear the Posted status.
+              const jvNo = bill.payment?.jvNo;
+              if (jvNo) setJournals((prev) => prev.filter((j) => j.no !== jvNo));
+              setApBills(apBills.map((b) => {
+                if (b.id !== bill.id) return b;
+                const { payment, ...rest } = b;
+                return rest;
+              }));
+            }}
+            onPostPayment={(bill, edited) => {
+              const entry = addJournalEntry({
+                id: Date.now(),
+                date: edited.date,
+                ref: bill.billNo,
+                description: edited.description,
+                lines: edited.lines,
+                // Supplier invoice image kept as a reference for this payment
+                ...(edited.reference ? { reference: edited.reference } : {}),
+              });
+              // Remember the payment JV on the bill so its row shows "Posted".
+              if (entry) {
+                setApBills(apBills.map((b) => (b.id === bill.id
+                  ? { ...b, payment: { jvNo: entry.no, date: entry.date, posted: entry.posted !== false } }
+                  : b)));
+              }
+            }}
           />
         );
       case 'sales_receivables':
@@ -1416,7 +1588,8 @@ function App() {
             invoices={invoices}
             formatDateTH={formatDateTH}
             formatCurrency={formatCurrency}
-            onAdd={() => { setConvertingQT(null); setView('invoice_form'); }}
+            onAdd={() => { setConvertingQT(null); setEditingInvoice(null); setView('invoice_form'); }}
+            onEdit={(inv) => { setConvertingQT(null); setEditingInvoice(inv); setView('invoice_form'); }}
             onPrint={(inv) => { setEditingINV(inv); setView('invoice_print'); }}
             onConvertToReceipt={convertInvoiceToReceipt}
             onCreateDeliveryNote={createDNFromInvoice}
@@ -1429,7 +1602,7 @@ function App() {
       case 'invoice_form':
         return (
           <InvoiceForm
-            key={convertingQT ? `inv-from-${convertingQT.id}` : 'new-invoice'}
+            key={editingInvoice ? `edit-inv-${editingInvoice.id}` : convertingQT ? `inv-from-${convertingQT.id}` : 'new-invoice'}
             customers={customers}
             employees={employees}
             products={products}
@@ -1439,7 +1612,8 @@ function App() {
             onSave={saveInvoice}
             onSaveContact={saveContact}
             onCancel={cancelInvoiceForm}
-            initial={convertingQT ? invoiceDraftFromQuotation(convertingQT) : undefined}
+            initial={editingInvoice ? editingInvoice : convertingQT ? invoiceDraftFromQuotation(convertingQT) : undefined}
+            editNo={editingInvoice?.no}
             sourceQuotationNo={convertingQT?.no}
             theme={getDocThemeColor(company, 'invoice')}
           />
@@ -1581,6 +1755,8 @@ function App() {
           <StockIssueReceive
             products={products}
             purchaseOrders={purchaseOrders}
+            deliveryNotes={deliveryNotes}
+            issueRequest={stockIssueRequest}
             onReceivePo={receivePoToStock}
             movements={stockMovements}
             stockLocations={stockLocations}
@@ -1714,9 +1890,9 @@ function App() {
           pendingColors={{ virtual_journals: vjBadgeColor, journals: vjBadgeColor }}
         />
           <main className="app-main">
-            <AiChat accounts={chartOfAccounts} onCreateJournal={saveOcrJournal} />
+            {!/_print$/.test(view) && <AiChat accounts={chartOfAccounts} onCreateJournal={saveOcrJournal} />}
             <div className="app-header">
-              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
+              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'vat_output_report' ? 'Output VAT Report' : view === 'vat_input_report' ? 'Input VAT Report' : view === 'inventory_reports' ? 'Inventory Reports' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'payment_orders' ? 'Payment Orders (ใบสั่งจ่าย)' : view === 'payment_receipts' ? 'Receipts (ใบรับเงิน)' : view === 'wht_records' ? 'Withholding Tax (หัก ณ ที่จ่าย)' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
             </div>
             {routeModule(view) && !can(routeModule(view), 'view')
               ? <div className="page"><div className="card">{t('You do not have access to this page')}</div></div>
@@ -1788,24 +1964,29 @@ function SalesOrdersList({ orders, statusLabels, getStatusBadge, formatDateTH, o
                   <td className="text-end">{formatCurrency(so.total)}</td>
                   <td><span className={`badge ${getStatusBadge(so.status)}`}>{statusLabels[so.status]}</span></td>
                   <td className="text-center">
-                    <button className="btn btn-outline btn-sm" onClick={() => onPrint(so)} title="Print">
-                      <Printer size={16} />
-                    </button>
-                    {canCreateDN && onCreateDeliveryNote && (
-                      <button className="btn btn-outline btn-sm" onClick={() => onCreateDeliveryNote(so)} title="Create Delivery Note" style={{ marginLeft: 6 }}>
-                        <Truck size={16} /> Delivery Note
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button className="btn btn-outline btn-sm" onClick={() => onEdit(so)} title="Edit">
-                        <Edit size={16} />
-                      </button>
-                    )}
-                    {canDelete && (
-                      <button className="btn btn-outline btn-sm" style={{ color: '#dc2626' }} onClick={() => onDelete(so.id)} title="Delete">
-                        <Trash2 size={16} />
-                      </button>
-                    )}
+                    <ActionMenu items={[
+                      {
+                        label: 'Print',
+                        icon: <Printer size={16} />,
+                        onClick: () => onPrint(so),
+                      },
+                      canCreateDN && onCreateDeliveryNote && {
+                        label: 'Delivery Note',
+                        icon: <Truck size={16} />,
+                        onClick: () => onCreateDeliveryNote(so),
+                      },
+                      canEdit && {
+                        label: 'Edit',
+                        icon: <Edit size={16} />,
+                        onClick: () => onEdit(so),
+                      },
+                      canDelete && {
+                        label: 'Delete',
+                        icon: <Trash2 size={16} />,
+                        onClick: () => onDelete(so.id),
+                        danger: true,
+                      },
+                    ]} />
                   </td>
                 </tr>
               ))
@@ -2060,19 +2241,23 @@ function DeliveryNotesList({ notes, formatDateTH, onAdd, onEdit, onPrint, onIssu
                   <td>{dn.soNo || '—'}</td>
                   <td><span className={`badge ${dn.status === 'confirmed' || dn.status === 'issued' ? 'badge-confirmed' : dn.status === 'void' ? 'badge-cancelled' : 'badge-draft'}`}>{dn.status}</span></td>
                   <td className="text-center">
-                    <button className="btn btn-outline btn-sm" onClick={() => onPrint(dn)} title="Print">
-                      <Printer size={16} />
-                    </button>
-                    {dn.status !== 'issued' && canEdit && (
-                      <button className="btn btn-outline btn-sm" onClick={() => onIssue(dn)} title="Issue stock (ตัดสต็อก)">
-                        <Truck size={16} /> Issue
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button className="btn btn-outline btn-sm" onClick={() => onEdit(dn)} title="Edit">
-                        <Edit size={16} />
-                      </button>
-                    )}
+                    <ActionMenu items={[
+                      {
+                        label: 'Print',
+                        icon: <Printer size={16} />,
+                        onClick: () => onPrint(dn),
+                      },
+                      dn.status !== 'issued' && canEdit && {
+                        label: 'Issue stock (ตัดสต็อก)',
+                        icon: <Truck size={16} />,
+                        onClick: () => onIssue(dn),
+                      },
+                      canEdit && {
+                        label: 'Edit',
+                        icon: <Edit size={16} />,
+                        onClick: () => onEdit(dn),
+                      },
+                    ]} />
                   </td>
                 </tr>
               ))

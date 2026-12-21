@@ -44,9 +44,14 @@ export default defineConfig({
       },
     },
   },
+  // Hostnames allowed to reach the dev/preview server (Cloudflare tunnel).
+  preview: {
+    allowedHosts: ['easy.biz-flow.org'],
+  },
   server: {
     // Listen on the LAN so a phone can open the QR link (http://<PC-IP>:5173).
     host: true,
+    allowedHosts: ['easy.biz-flow.org'],
     proxy: {
       '/api': 'http://localhost:3003',
     },

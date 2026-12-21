@@ -14,7 +14,7 @@ function dueFromBill(billDate) {
 
 // Account Payables (เจ้าหนี้การค้า). A bill is created automatically when a purchase JV
 // (from a PO received to stock) is posted to Journals. Pay opens a JV for the payment.
-export default function AccountPayables({ bills = [], accounts = [], onPostPayment }) {
+export default function AccountPayables({ bills = [], accounts = [], onPostPayment, onResetPayment }) {
   const [paying, setPaying] = useState(null);
   const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const total = bills.reduce((s, b) => s + (Number(b.balance) || 0), 0);
@@ -25,6 +25,8 @@ export default function AccountPayables({ bills = [], accounts = [], onPostPayme
           invoice={paying}
           accounts={accounts}
           buildLines={buildPaymentJournalLines}
+          allowReference
+          referenceLabel="ใบแจ้งหนี้จาก Supplier (รูปอ้างอิง)"
           subtitle="จ่ายชำระเจ้าหนี้ · จะถูกบันทึกเป็น VJ รอการโพสต์"
           defaultDescription={`จ่ายชำระ ${paying.billNo} ให้ ${paying.supplierName || ''}`.trim()}
           onCancel={() => setPaying(null)}
@@ -59,7 +61,18 @@ export default function AccountPayables({ bills = [], accounts = [], onPostPayme
             )}
             {bills.map((b) => (
               <tr key={b.id}>
-                <td>{b.billNo}</td>
+                <td>
+                  {b.billNo}
+                  {b.payment && (
+                    <span
+                      className="badge badge-confirmed"
+                      style={{ marginLeft: 8 }}
+                      title={`Payment JV ${b.payment.jvNo} (${b.payment.date || '-'})`}
+                    >
+                      Posted
+                    </span>
+                  )}
+                </td>
                 <td>{b.billDate || '—'}</td>
                 <td>{b.dueDate || dueFromBill(b.billDate)}</td>
                 <td>{b.supplierName || '—'}</td>
@@ -67,7 +80,21 @@ export default function AccountPayables({ bills = [], accounts = [], onPostPayme
                 <td className="text-end">{money(b.amount)}</td>
                 <td className="text-end">{money(b.balance)}</td>
                 <td className="text-center">
-                  <button className="btn btn-primary btn-sm" onClick={() => setPaying(b)}>Payment</button>
+                  {b.payment ? (
+                    <button
+                      className="btn btn-outline btn-sm"
+                      title={`Delete payment JV ${b.payment.jvNo} and reset so this bill can be paid again`}
+                      onClick={() => {
+                        if (window.confirm(`Reset payment of ${b.billNo}?\nJournal entry ${b.payment.jvNo} will be DELETED.`)) {
+                          onResetPayment?.(b);
+                        }
+                      }}
+                    >
+                      Reset
+                    </button>
+                  ) : (
+                    <button className="btn btn-primary btn-sm" onClick={() => setPaying(b)}>Payment</button>
+                  )}
                 </td>
               </tr>
             ))}

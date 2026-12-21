@@ -5,6 +5,7 @@ import Pagination, { usePagination } from './Pagination';
 import { themeStyle } from '../utils/docTheme';
 import { INV_STATUS_LABELS, INV_STATUS_BADGE } from './Invoices';
 import NewContactModal from './NewContactModal';
+import ActionMenu from './ActionMenu';
 
 export const QT_STATUS_LABELS = {
   draft: 'ร่าง',
@@ -91,49 +92,44 @@ export function QuotationsList({ quotations, invoices = [], formatDateTH, format
                   ) : <span className="text-muted">—</span>}
                 </td>
                 <td className="text-center">
-                  <button className="btn btn-outline btn-sm" onClick={() => onPrint(qt)} title="Print">
-                    <Printer size={16} />
-                  </button>
-                  {canSalesOrder && onConvertToSalesOrder && (
-                    <button
-                      className="btn btn-outline btn-sm"
-                      onClick={() => onConvertToSalesOrder(qt)}
-                      disabled={!!qt.soNo}
-                      title={qt.soNo ? `สร้างแล้ว: ${qt.soNo}` : 'Create Sales Order'}
-                    >
-                      {qt.soNo ? `SO: ${qt.soNo}` : 'Create Sales Order'}
-                    </button>
-                  )}
-                  {canInvoice && (
-                    <button
-                      className="btn btn-outline btn-sm"
-                      onClick={() => onConvertToInvoice(qt)}
-                      disabled={!!qt.invoiceNo}
-                      title={qt.invoiceNo ? `แปลงแล้ว: ${qt.invoiceNo}` : 'Convert to Invoice'}
-                    >
-                      <Receipt size={16} /> {qt.invoiceNo ? 'Converted' : 'Convert to Invoice'}
-                    </button>
-                  )}
-                  {canInvoice && onRevertConversion && (
-                    <button
-                      className="btn btn-outline btn-sm"
-                      onClick={() => onRevertConversion(qt)}
-                      disabled={!qt.invoiceNo}
-                      title={qt.invoiceNo ? `Reset: ยกเลิกการแปลงเป็น ${qt.invoiceNo}` : 'ยังไม่ได้แปลงเป็นใบแจ้งหนี้'}
-                    >
-                      <RotateCcw size={16} /> Reset
-                    </button>
-                  )}
-                  {canEdit && (
-                    <button className="btn btn-outline btn-sm" onClick={() => onEdit(qt)} title="Edit">
-                      <Edit size={16} />
-                    </button>
-                  )}
-                  {canDelete && (
-                    <button className="btn btn-outline btn-sm" style={{ color: '#dc2626' }} onClick={() => onDelete(qt.id)} title="Delete">
-                      <Trash2 size={16} />
-                    </button>
-                  )}
+                  <ActionMenu items={[
+                    {
+                      label: 'Print',
+                      icon: <Printer size={16} />,
+                      onClick: () => onPrint(qt),
+                    },
+                    canSalesOrder && onConvertToSalesOrder && {
+                      label: qt.soNo ? `SO: ${qt.soNo}` : 'Create Sales Order',
+                      onClick: () => onConvertToSalesOrder(qt),
+                      disabled: !!qt.soNo,
+                      title: qt.soNo ? `สร้างแล้ว: ${qt.soNo}` : 'Create Sales Order',
+                    },
+                    canInvoice && {
+                      label: qt.invoiceNo ? 'Converted' : 'Convert to Invoice',
+                      icon: <Receipt size={16} />,
+                      onClick: () => onConvertToInvoice(qt),
+                      disabled: !!qt.invoiceNo,
+                      title: qt.invoiceNo ? `แปลงแล้ว: ${qt.invoiceNo}` : 'Convert to Invoice',
+                    },
+                    canInvoice && onRevertConversion && {
+                      label: 'Reset',
+                      icon: <RotateCcw size={16} />,
+                      onClick: () => onRevertConversion(qt),
+                      disabled: !qt.invoiceNo,
+                      title: qt.invoiceNo ? `Reset: ยกเลิกการแปลงเป็น ${qt.invoiceNo}` : 'ยังไม่ได้แปลงเป็นใบแจ้งหนี้',
+                    },
+                    canEdit && {
+                      label: 'Edit',
+                      icon: <Edit size={16} />,
+                      onClick: () => onEdit(qt),
+                    },
+                    canDelete && {
+                      label: 'Delete',
+                      icon: <Trash2 size={16} />,
+                      onClick: () => onDelete(qt.id),
+                      danger: true,
+                    },
+                  ]} />
                 </td>
               </tr>
               );
@@ -169,15 +165,18 @@ export function QuotationForm({ quotation, customers, employees, products, forma
     return { ...prev, items };
   });
 
-  const pickProduct = (index, productId) => setLocal((prev) => {
-    const p = products.find((x) => x.id === productId);
+  // Item code: an exact product code fills name, unit, description and price from the product list.
+  // Any other code (or none) is kept as typed, so items that are not in stock can be entered by hand.
+  const setItemCode = (index, code) => setLocal((prev) => {
+    const wanted = code.trim().toLowerCase();
+    const p = wanted ? products.find((x) => String(x.code || '').trim().toLowerCase() === wanted) : null;
     const items = prev.items.map((it, i) => {
       if (i !== index) return it;
-      if (!p) return { ...it, productId: '' };
+      if (!p) return { ...it, productId: '', productCode: code };
       return {
         ...it,
-        productId: p.id, productName: p.name, productCode: p.code, unit: p.unit,
-        description: p.name, unitPrice: p.price, amount: Number(it.qty || 0) * p.price,
+        productId: p.id, productCode: p.code, productName: p.name, unit: p.unit || '',
+        description: p.name, unitPrice: p.price || 0, amount: Number(it.qty || 0) * Number(p.price || 0),
       };
     });
     return { ...prev, items };
@@ -330,11 +329,18 @@ export function QuotationForm({ quotation, customers, employees, products, forma
               </button>
             )}
           </div>
+          <datalist id="qt-product-codes">
+            {products.map((p) => <option key={p.id} value={p.code}>{p.name}</option>)}
+          </datalist>
+          <div className="meta-line" style={{ marginBottom: 4 }}>
+            พิมพ์รหัสสินค้าเพื่อดึงข้อมูลจากสต็อก หรือไม่ใส่รหัสแล้วพิมพ์ชื่อสินค้า/บริการเองได้ (ไม่ตัดสต็อก)
+          </div>
           <table className="table">
             <thead>
               <tr>
                 <th style={{ width: '5%' }}>#</th>
-                <th>Product</th>
+                <th style={{ width: '12%' }}>Code</th>
+                <th>Product / Description</th>
                 <th className="text-end" style={{ width: '10%' }}>Qty</th>
                 <th style={{ width: '10%' }}>Unit</th>
                 <th className="text-end" style={{ width: '15%' }}>Unit Price</th>
@@ -347,13 +353,29 @@ export function QuotationForm({ quotation, customers, employees, products, forma
                 <tr key={i}>
                   <td>{i + 1}</td>
                   <td>
-                    <select value={it.productId} onChange={(e) => pickProduct(i, e.target.value)}>
-                      <option value="">-- Select --</option>
-                      {products.map((p) => <option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}
-                    </select>
+                    <input
+                      list="qt-product-codes"
+                      placeholder="รหัส (ถ้ามี)"
+                      value={it.productCode || ''}
+                      onChange={(e) => setItemCode(i, e.target.value)}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      placeholder="ชื่อสินค้า/บริการ"
+                      value={it.productName || ''}
+                      onChange={(e) => setItem(i, 'productName', e.target.value)}
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"
+                      value={it.description || ''}
+                      onChange={(e) => setItem(i, 'description', e.target.value)}
+                      style={{ marginTop: 4, width: '100%' }}
+                    />
                   </td>
                   <td><input type="number" min="0" value={it.qty} onChange={(e) => changeQtyOrPrice(i, 'qty', e.target.value)} /></td>
-                  <td>{it.unit || '—'}</td>
+                  <td><input value={it.unit || ''} onChange={(e) => setItem(i, 'unit', e.target.value)} /></td>
                   <td><input type="number" step="0.01" value={it.unitPrice} onChange={(e) => changeQtyOrPrice(i, 'unitPrice', e.target.value)} /></td>
                   <td className="text-end">{formatCurrency(it.amount)}</td>
                   <td className="text-center">

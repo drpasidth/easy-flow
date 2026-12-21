@@ -18,6 +18,9 @@ const TRANSACTION_COLLECTIONS = [
   'accountPayables',
   'journals',
   'stockMovements',
+  'paymentOrders',
+  'whtRecords',
+  'incomeReceipts',
 ];
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
