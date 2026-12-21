@@ -252,7 +252,7 @@ export default function AuthGate({ children }) {
   return (
     <AuthContext.Provider value={{ user: session, logout, can: (m, a) => canOf(session.permissions, m, a) }}>
       {session.inTenant && (
-        <div style={{ background: '#fef3c7', color: '#7c2d12', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
+        <div className="no-print" style={{ background: '#fef3c7', color: '#7c2d12', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
           <span>Superuser viewing tenant: <b>{session.tenantName || session.tenantId}</b></span>
           <button type="button" className="btn btn-outline btn-sm" onClick={exitTenant}>Back to owner</button>
         </div>
