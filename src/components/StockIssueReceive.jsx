@@ -36,11 +36,13 @@ export function dateRangeBounds(range, now = new Date()) {
     default: return null;
   }
 }
-const EMPTY = { date: todayStr(), productId: '', location: '', lot: '', qty: 1, ref: '', note: '' };
+const EMPTY = { date: todayStr(), productId: '', location: '', lot: '', productionLot: '', qty: 1, ref: '', note: '' };
 
 // Manual stock receive / issue by location, scan receiving, plus a log of all stock movements.
 // Delivery Notes also issue stock (see App.jsx).
-export default function StockIssueReceive({ products, purchaseOrders = [], deliveryNotes = [], issueRequest = null, movements, stockLocations, onMoveStock, onReceiveScanned, onReceivePo, onDeleteMovement }) {
+export default function StockIssueReceive({ products, purchaseOrders = [], deliveryNotes = [], issueRequest = null, movements, stockLocations, productionLots = [], onMoveStock, onReceiveScanned, onReceivePo, onDeleteMovement }) {
+  // Open production lots for the Issue form (closed lots cannot take new materials).
+  const openProductionLots = productionLots.filter((l) => l && l.id != null && l.status !== 'closed');
   // PO numbers for the Reference dropdown ("--" = none).
   const poOptions = purchaseOrders.map((o) => ({ value: o.no, label: `${o.no}${o.vendorName ? ` - ${o.vendorName}` : ''}` }));
   const PoSelect = ({ value, onChange }) => (
@@ -77,6 +79,7 @@ export default function StockIssueReceive({ products, purchaseOrders = [], deliv
   const [mode, setMode] = useState(issueRequest ? 'issue' : 'receive'); // 'receive' | 'issue' | 'scan'
   const [form, setForm] = useState(issueRequest ? { ...EMPTY, ref: issueRequest.ref } : EMPTY);
   const [error, setError] = useState('');
+  const selectedProductionLot = productionLots.find((l) => l && l.no === form.productionLot);
   useEffect(() => {
     if (!issueRequest) return;
     setMode('issue');
@@ -182,9 +185,11 @@ export default function StockIssueReceive({ products, purchaseOrders = [], deliv
     const err = onMoveStock(mode, {
       date: form.date, productId: selected.id, qty: form.qty, location: form.location,
       lot: form.lot.trim(), ref: form.ref.trim(), note: form.note.trim(),
+      productionLot: mode === 'issue' ? form.productionLot : '',
     });
     if (err) return setError(err);
-    setForm({ ...EMPTY, date: form.date, location: form.location });
+    // Keep the date, location and production lot so several items can be issued into the same lot.
+    setForm({ ...EMPTY, date: form.date, location: form.location, productionLot: mode === 'issue' ? form.productionLot : '' });
     setError('');
   };
 
@@ -313,6 +318,22 @@ export default function StockIssueReceive({ products, purchaseOrders = [], deliv
         ) : (
         <>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginTop: 12 }}>
+          {mode === 'issue' && (
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label>Production Lot (เบิกเข้า Lot การผลิต)</label>
+              <select value={form.productionLot} onChange={(e) => setForm({ ...form, productionLot: e.target.value })}>
+                <option value="">-- ไม่ใช่การเบิกเข้า Lot (เบิกทั่วไป) --</option>
+                {openProductionLots.map((l) => <option key={l.id} value={l.no}>{l.no} · {l.productName || '—'}</option>)}
+                {form.productionLot && !openProductionLots.some((l) => l.no === form.productionLot) && <option value={form.productionLot}>{form.productionLot}</option>}
+              </select>
+              {selectedProductionLot && (
+                <div className="text-muted" style={{ fontSize: '0.85em', marginTop: 4 }}>
+                  รายการเบิกนี้จะถูกบันทึกเป็นวัตถุดิบของ Lot {selectedProductionLot.no} ({selectedProductionLot.productName || '—'}) — ต้นทุนจะไปแสดงที่ Production Costing
+                </div>
+              )}
+              {openProductionLots.length === 0 && <div className="text-muted" style={{ fontSize: '0.85em', marginTop: 4 }}>ยังไม่มี Production Lot ที่กำลังผลิต — สร้างได้ที่ Production Costing</div>}
+            </div>
+          )}
           <div style={{ gridColumn: 'span 2' }}>
             <label>Scan barcode (EAN-13 / Factory / Code 128)</label>
             <input
@@ -484,7 +505,10 @@ export default function StockIssueReceive({ products, purchaseOrders = [], deliv
                 <td>{m.type === 'transfer' ? `${locName(m.location)} → ${locName(m.toLocation)}` : locName(m.location)}</td>
                 <td>{m.lot || (m.pieces && m.pieces.some((x) => x.lot) ? m.pieces.filter((x) => x.lot).map((x) => x.lot).join(', ') : '—')}</td>
                 <td className="text-end">{m.type === 'issue' ? '-' : m.type === 'transfer' ? '' : '+'}{m.qty}</td>
-                <td>{m.ref || '—'}</td>
+                <td>
+                  {m.ref || '—'}
+                  {m.productionLot && <div className="text-muted" style={{ fontSize: '0.85em' }}>Prod. Lot {m.productionLot}</div>}
+                </td>
                 <td>{m.note || '—'}</td>
                 <td className="text-end">
                   <button className="btn btn-outline btn-sm" onClick={() => deleteMovementRow(m)}>ลบ</button>

@@ -153,6 +153,16 @@ const SIDEBAR_GROUPS = [
       { key: 'wht_records', label: 'หัก ณ ที่จ่าย (WHT)', shortLabel: 'WHT', icon: FileText, route: 'wht_records' },
     ],
   },
+  {
+    key: 'production_costing',
+    label: 'Production Costing (ต้นทุนการผลิต)',
+    shortLabel: 'Prod. Cost',
+    icon: Settings,
+    items: [
+      { key: 'production_lots', label: 'Production Lots (ล็อตการผลิต)', shortLabel: 'Lots', icon: Settings, route: 'production_lots' },
+      { key: 'production_overhead', label: 'Overhead Settings (ตั้งค่า Overhead)', shortLabel: 'Overhead', icon: Settings, route: 'production_overhead' },
+    ],
+  },
 ];
 
 const SidebarMenu = ({ activeRoute, onRouteChange, pendingCounts = {}, groupPendingCounts = {}, pendingColors = {}, company = null }) => {

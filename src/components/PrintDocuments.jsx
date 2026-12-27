@@ -26,6 +26,11 @@ const DOC_TYPE_CONFIG = {
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Document font: TH SarabunPSK at 16 by default; the print preview lets the user adjust it.
+export const DEFAULT_DOC_FONT_SIZE = 16;
+export const DOC_FONT_SIZE_MIN = 10;
+export const DOC_FONT_SIZE_MAX = 24;
+
 // ============================================
 // Print Toolbar (shared)
 // ============================================
@@ -606,8 +611,12 @@ export function PrintPreviewModal({
   defaultLayout = 'v3',
 }) {
   const [layout, setLayout] = useState(defaultLayout);
+  const [fontSize, setFontSize] = useState(DEFAULT_DOC_FONT_SIZE);
 
   if (!isOpen) return null;
+
+  const changeFontSize = (delta) =>
+    setFontSize((s) => Math.min(DOC_FONT_SIZE_MAX, Math.max(DOC_FONT_SIZE_MIN, s + delta)));
 
   const handlePrint = () => {
     onPrint();
@@ -622,7 +631,7 @@ export function PrintPreviewModal({
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
             {DOC_TYPE_CONFIG[docType]?.title || 'Document'} {doc.no}
           </h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <Layout size={20} style={{ color: '#666' }} />
             <select
               value={layout}
@@ -648,8 +657,51 @@ export function PrintPreviewModal({
             </button>
           </div>
         </div>
+        <div className="print-preview-fontbar no-print">
+          <span style={{ fontSize: 14, color: '#374151', fontWeight: 500 }}>Font size (TH SarabunPSK):</span>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => changeFontSize(-1)}
+            disabled={fontSize <= DOC_FONT_SIZE_MIN}
+            style={{ padding: '4px 12px' }}
+            aria-label="Decrease font size"
+            title="Decrease font size"
+          >
+            A−
+          </button>
+          <span style={{ minWidth: 56, textAlign: 'center', fontSize: 15, fontWeight: 600, color: '#111827' }}>
+            {fontSize} pt
+          </span>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => changeFontSize(1)}
+            disabled={fontSize >= DOC_FONT_SIZE_MAX}
+            style={{ padding: '4px 12px' }}
+            aria-label="Increase font size"
+            title="Increase font size"
+          >
+            A+
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setFontSize(DEFAULT_DOC_FONT_SIZE)}
+            disabled={fontSize === DEFAULT_DOC_FONT_SIZE}
+            style={{ padding: '4px 12px' }}
+            aria-label="Reset font size"
+          >
+            Reset to 16
+          </button>
+        </div>
         <div className="print-preview-content">
-          {renderWithLayout({ doc, company, docType, formatDateTH, formatCurrency, onBack: onClose, onPrint: handlePrint, layout, extra })}
+          <div
+            className="doc-font-scope"
+            style={{ fontSize: DEFAULT_DOC_FONT_SIZE, zoom: fontSize / DEFAULT_DOC_FONT_SIZE }}
+          >
+            {renderWithLayout({ doc, company, docType, formatDateTH, formatCurrency, onBack: onClose, onPrint: handlePrint, layout, extra })}
+          </div>
         </div>
       </div>
     </div>

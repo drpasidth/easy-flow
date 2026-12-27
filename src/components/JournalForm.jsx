@@ -35,7 +35,6 @@ export default function JournalForm({ accounts, onSave, onCancel, virtualEnabled
     () => accounts.filter((a) => a.postable !== false && !a.header),
     [accounts],
   );
-
   const updateLine = (index, field, value) => {
     setLines((prev) => prev.map((l, i) => (i === index ? { ...l, [field]: value } : l)));
   };

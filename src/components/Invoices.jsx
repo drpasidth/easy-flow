@@ -23,7 +23,7 @@ export const INV_STATUS_BADGE = {
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function InvoicesList({ invoices, formatDateTH, formatCurrency, onAdd, onEdit, onPrint, onConvertToReceipt, onDelete, onResetReceipt, onPostJV, onCreateDeliveryNote, accounts }) {
+export function InvoicesList({ invoices, formatDateTH, formatCurrency, onAdd, onEdit, onPrint, onPrintPreprint, onConvertToReceipt, onDelete, onResetReceipt, onPostJV, onCreateDeliveryNote, accounts }) {
   const { can } = useAuth();
   const canCreate = can('receipts', 'create');
   const canCreateDN = can('delivery_notes', 'create');
@@ -107,6 +107,12 @@ export function InvoicesList({ invoices, formatDateTH, formatCurrency, onAdd, on
                       label: 'Print',
                       icon: <Printer size={16} />,
                       onClick: () => onPrint(inv),
+                    },
+                    onPrintPreprint && {
+                      label: 'Print on pre-printed form',
+                      icon: <Printer size={16} />,
+                      onClick: () => onPrintPreprint(inv),
+                      title: 'พิมพ์ลงฟอร์มสำเร็จรูป (ฟอร์มคาร์บอน 4 ชุด)',
                     },
                     canCreateDN && onCreateDeliveryNote && {
                       label: 'Delivery Note',

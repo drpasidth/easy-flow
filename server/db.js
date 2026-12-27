@@ -41,6 +41,7 @@ export const COLLECTIONS = [
   'payrollEmployees',
   'payrollRuns',
   'payrollSettings',
+  'costCenters',
   'tenants',
   'supportMessages',
 ];

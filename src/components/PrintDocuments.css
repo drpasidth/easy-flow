@@ -508,10 +508,29 @@
   gap: 12px;
 }
 
+.print-preview-fontbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 24px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
+}
+
 .print-preview-content {
   flex: 1;
   overflow-y: auto;
   padding: 24px;
+}
+
+/* Document font (TH SarabunPSK). Applied to the whole printed sheet, including
+   the Kanit/Sarabun headings of the v3 layout. Size is set inline by the preview
+   modal (base 16, scaled with zoom so the on-screen preview matches the print). */
+.doc-font-scope,
+.doc-font-scope * {
+  font-family: 'TH SarabunPSK', 'TH Sarabun PSK', 'Sarabun', Tahoma, sans-serif !important;
 }
 
 /* Layout Selector in Modal */

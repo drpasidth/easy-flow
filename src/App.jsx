@@ -18,6 +18,7 @@ import Products from './components/Products';
 import StockIssueReceive from './components/StockIssueReceive';
 import { PrintPreviewModal } from './components/PrintDocuments';
 import { InvoicesList, InvoicePrint, InvoiceForm } from './components/Invoices';
+import InvoicePreprintPrint from './components/PreprintInvoice';
 import ActionMenu from './components/ActionMenu';
 import { ReceiptsList, ReceiptPrint, ReceiptForm } from './components/Receipts';
 import { CreditDebitNotePrint } from './components/CreditDebitNotes';
@@ -51,9 +52,14 @@ import {
 } from './data/mockData';
 import { STANDARD_COA, buildSalesJournalLines, buildReceiptJournalLines, withParents } from './data/chartOfAccounts';
 import JournalForm from './components/JournalForm';
+import ProductionCosting from './components/ProductionCosting';
+import ProductionOverheadSettings from './components/ProductionOverheadSettings';
+import { DEFAULT_PRODUCTION_SETTINGS, normalizeProductionSettings } from './utils/productionCost';
 import AiOcr from './components/AiOcr';
 import AiChat from './components/AiChat';
 import Dashboard from './components/Dashboard';
+import UnitSelect from './components/UnitSelect';
+import { normalizeProductUnits } from './utils/productUnits';
 import ActivityLog from './components/ActivityLog';
 import UserManual from './components/UserManual';
 import { CreditDebitNotesList, CreditDebitNoteForm, CDN_TYPES } from './components/CreditDebitNotes';
@@ -113,6 +119,8 @@ function App() {
   const [companyList, setCompanyList] = usePersistentState('companySettings', [defaultCompany]);
   const company = useMemo(() => ({ ...defaultCompany, ...(companyList[0] || {}) }), [companyList]);
   const saveCompany = (rec) => setCompanyList([rec]);
+  // Product units named in Company Settings (dropdown on products and transaction forms).
+  const productUnits = useMemo(() => normalizeProductUnits(company.productUnits), [company]);
 
   // Sales orders state
   const [salesOrders, setSalesOrders] = usePersistentState('salesOrders', [
@@ -206,6 +214,12 @@ function App() {
   const [payrollRuns, setPayrollRuns] = usePersistentState('payrollRuns', []);
   const [payrollSettingsRaw, setPayrollSettings] = usePersistentState('payrollSettings', DEFAULT_PAYROLL_SETTINGS);
   const payrollSettings = useMemo(() => normalizePayrollSettings(payrollSettingsRaw), [payrollSettingsRaw]);
+
+  // Production costing: one record per production lot (batch) with its materials, labour and overhead.
+  const [productionLots, setProductionLots] = usePersistentState('productionLots', []);
+  // Overhead formula and working hours used by Production Costing.
+  const [productionSettingsRaw, setProductionSettings] = usePersistentState('productionSettings', DEFAULT_PRODUCTION_SETTINGS);
+  const productionSettings = useMemo(() => normalizeProductionSettings(productionSettingsRaw), [productionSettingsRaw]);
   // Pay salary for a month: stages one VJ (Dr salary / Cr cash or bank, WHT payable, SSO payable).
   // Returns an error message, or null when posted.
   const paySalaryToVJ = ({ period, rows, date, payCode }) => {
@@ -1319,7 +1333,7 @@ function App() {
 
   // Receive / issue (manual). Returns an error message, or null on success.
   // lot (optional): receive stores it on the stock; issue/relocate take that lot (or oldest lots first if empty).
-  const moveStock = (type, { date, productId, qty, ref, note, location, toLocation, lot }) => {
+  const moveStock = (type, { date, productId, qty, ref, note, location, toLocation, lot, productionLot }) => {
     const p = products.find((x) => String(x.id) === String(productId));
     if (!p) return 'กรุณาเลือกสินค้า';
     const q = Number(qty);
@@ -1352,6 +1366,8 @@ function App() {
       id: `mv-${Date.now()}-${k}`, type, date, createdAt: now,
       productId: p.id, productCode: p.code, productName: p.name, unit: p.unit || '',
       qty: a.qty, location: a.loc, lot: a.lot || '', ref, note,
+      // Issues into a production lot keep the lot and the product cost at issue time (materials cost).
+      ...(type === 'issue' ? { productionLot: productionLot || '', unitCost: Number(p.cost) || 0 } : {}),
     }));
     setProducts(products.map((x) => (x.id === p.id ? applyAllocation(x, alloc, type === 'receive' ? 1 : -1) : x)));
     setStockMovements([...moves, ...stockMovements]);
@@ -1485,6 +1501,7 @@ function App() {
             customers={customers}
             employees={employees}
             products={products}
+            productUnits={productUnits}
             VAT_RATE={VAT_RATE}
             formatDate={formatDate}
             formatCurrency={formatCurrency}
@@ -1546,6 +1563,7 @@ function App() {
             customers={customers}
             invoices={invoices}
             products={products}
+            productUnits={productUnits}
             company={company}
             formatDate={formatDate}
             onSave={saveCreditDebitNote}
@@ -1583,6 +1601,7 @@ function App() {
             dn={editingDN}
             customers={customers}
             products={products}
+            productUnits={productUnits}
             salesOrders={salesOrders}
             invoices={invoices}
             onPickSource={pickDNSource}
@@ -1654,6 +1673,7 @@ function App() {
             onSaveContact={saveContact}
             company={company}
             products={products}
+            productUnits={productUnits}
             formatCurrency={formatCurrency}
             formatDateTH={formatDateTH}
             onSave={savePurchaseOrder}
@@ -1796,6 +1816,7 @@ function App() {
             onAdd={() => { setConvertingQT(null); setEditingInvoice(null); setView('invoice_form'); }}
             onEdit={(inv) => { setConvertingQT(null); setEditingInvoice(inv); setView('invoice_form'); }}
             onPrint={(inv) => { setEditingINV(inv); setView('invoice_print'); }}
+            onPrintPreprint={(inv) => { setEditingINV(inv); setView('invoice_preprint_print'); }}
             onConvertToReceipt={convertInvoiceToReceipt}
             onCreateDeliveryNote={createDNFromInvoice}
             onPostJV={postInvoiceToJV}
@@ -1811,6 +1832,7 @@ function App() {
             customers={customers}
             employees={employees}
             products={products}
+            productUnits={productUnits}
             formatDate={formatDate}
             formatCurrency={formatCurrency}
             computeTotals={computeTotals}
@@ -1835,6 +1857,15 @@ function App() {
             formatCurrency={formatCurrency}
             onPrint={() => window.print()}
             defaultLayout={company.invoiceLayout || 'v3'}
+          />
+        );
+      case 'invoice_preprint_print':
+        return (
+          <InvoicePreprintPrint
+            inv={editingINV}
+            company={company}
+            formatDateTH={formatDateTH}
+            onBack={() => setView('invoices')}
           />
         );
       case 'receipts':
@@ -1888,6 +1919,7 @@ function App() {
             customers={customers}
             employees={employees}
             products={products}
+            productUnits={productUnits}
             formatDate={formatDate}
             formatCurrency={formatCurrency}
             computeTotals={computeTotals}
@@ -1918,6 +1950,7 @@ function App() {
             key={view}
             showSettingsInitially={view === 'product_settings'}
             products={products}
+            productUnits={productUnits}
             categories={productCategories}
             subCategories={productSubCategories}
             onSave={saveProduct}
@@ -1947,6 +1980,7 @@ function App() {
             stockMovements={stockMovements}
             stockLocations={stockLocations}
             products={products}
+            productUnits={productUnits}
             onSave={saveProduct}
             onMoveStock={moveStock}
             onSaveLocation={saveStockLocation}
@@ -1966,6 +2000,7 @@ function App() {
             movements={stockMovements}
             stockLocations={stockLocations}
             onMoveStock={moveStock}
+            productionLots={productionLots}
             onReceiveScanned={receiveScanned}
             onDeleteMovement={deleteMovement}
           />
@@ -2026,6 +2061,29 @@ function App() {
                 {createJournalButton}
               </div>
             )}
+          />
+        );
+      case 'production_lots':
+        return (
+          <ProductionCosting
+            lots={productionLots}
+            onChange={setProductionLots}
+            products={products}
+            productUnits={productUnits}
+            employees={payrollEmployees}
+            movements={stockMovements}
+            settings={productionSettings}
+            canCreate={can('production_cost', 'create')}
+            canEdit={can('production_cost', 'edit')}
+            canDelete={can('production_cost', 'delete')}
+          />
+        );
+      case 'production_overhead':
+        return (
+          <ProductionOverheadSettings
+            settings={productionSettings}
+            onChange={setProductionSettings}
+            canEdit={can('production_cost', 'edit')}
           />
         );
       case 'currencies':
@@ -2098,7 +2156,7 @@ function App() {
           <main className="app-main">
             {!/_print$/.test(view) && <AiChat accounts={chartOfAccounts} onCreateJournal={saveOcrJournal} />}
             <div className="app-header">
-              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'vat_output_report' ? 'Output VAT Report' : view === 'vat_input_report' ? 'Input VAT Report' : view === 'inventory_reports' ? 'Inventory Reports' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'payment_orders' ? 'Payment Orders (ใบสั่งจ่าย)' : view === 'payment_receipts' ? 'Receipts (ใบรับเงิน)' : view === 'cheque_register' ? 'ทะเบียนเช็ครับ (Cheque Register)' : view === 'wht_records' ? 'Withholding Tax (หัก ณ ที่จ่าย)' : view === 'payroll' ? 'Payroll (เงินเดือน)' : view === 'payroll_settings' ? 'Payroll Settings' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : 'Dashboard')}</h1>
+              <h1 className="app-title">{t(view === 'sales_orders' ? 'Sales Orders' : view === 'sales_order_form' ? 'Sales Order Form' : view === 'sales_order_print' ? 'Print Sales Order' : view === 'delivery_notes' ? 'Delivery Notes' : view === 'delivery_note_form' ? 'Delivery Note Form' : view === 'delivery_note_print' ? 'Print Delivery Note' : view === 'accounts' ? 'Chart of Accounts' : view === 'journals' ? 'Journals' : view === 'virtual_journals' ? 'Virtual Journals' : view === 'ai_ocr_journal' ? 'AI-OCR Journal Draft' : view === 'quotations' ? 'Quotations' : view === 'quotation_form' ? 'Quotation Form' : view === 'sales_history' ? 'Sales History' : view === 'sales_report' ? 'Sales Report' : view === 'vat_output_report' ? 'Output VAT Report' : view === 'vat_input_report' ? 'Input VAT Report' : view === 'inventory_reports' ? 'Inventory Reports' : view === 'sales_receivables' ? 'Sales Receivables' : view === 'invoices' ? 'Invoices' : view === 'invoice_form' ? 'Invoice Form' : view === 'invoice_print' ? '' : view === 'invoice_preprint_print' ? '' : view === 'receipts' ? 'Receipts' : view === 'receipt_print' ? 'Print Receipt' : view === 'receipt_form' ? 'Receipt Form' : view === 'contacts' ? 'Contacts' : view === 'company_settings' ? 'Company Settings' : view === 'products' ? 'Inventory / Products' : view === 'product_settings' ? 'Item Code & Categories' : view === 'stock' ? 'Stock Issue / Receive' : view === 'product_detail' ? 'Product Detail' : view === 'activity_log' ? 'Activity Log' : view === 'credit_debit_notes' ? 'Credit/Debit Notes' : view === 'credit_debit_note_form' ? 'Credit/Debit Note Form' : view === 'credit_debit_note_print' ? 'Print Credit/Debit Note' : view === 'purchase_orders' ? 'Purchase Order' : view === 'account_payables' ? 'Account Payables' : view === 'payment_orders' ? 'Payment Orders (ใบสั่งจ่าย)' : view === 'payment_receipts' ? 'Receipts (ใบรับเงิน)' : view === 'cheque_register' ? 'ทะเบียนเช็ครับ (Cheque Register)' : view === 'wht_records' ? 'Withholding Tax (หัก ณ ที่จ่าย)' : view === 'payroll' ? 'Payroll (เงินเดือน)' : view === 'payroll_settings' ? 'Payroll Settings' : view === 'user_manual' ? 'User Manual' : view === 'trial_balance' ? 'Trial Balance' : view === 'cash_flow' ? 'Cash Flow' : view === 'profit_loss' ? 'Profit & Loss' : view === 'balance_sheet' ? 'Balance Sheet' : view === 'production_lots' ? 'Production Costing' : view === 'production_overhead' ? 'Overhead Settings' : 'Dashboard')}</h1>
             </div>
             {routeModule(view) && !can(routeModule(view), 'view')
               ? <div className="page"><div className="card">{t('You do not have access to this page')}</div></div>
@@ -2205,7 +2263,7 @@ function SalesOrdersList({ orders, statusLabels, getStatusBadge, formatDateTH, o
 }
 
 // ========== SALES ORDER FORM ==========
-function SalesOrderForm({ so, customers, employees, products, VAT_RATE, formatDate, formatCurrency, initialData, onSave, onCancel, computeTotals, handleChange, handleItemChange, addItem, removeItem, newSO }) {
+function SalesOrderForm({ so, customers, employees, products, productUnits, VAT_RATE, formatDate, formatCurrency, initialData, onSave, onCancel, computeTotals, handleChange, handleItemChange, addItem, removeItem, newSO }) {
   const { can } = useAuth();
   const canWrite = so ? can('sales_orders', 'edit') : can('sales_orders', 'create');
   const data = initialData || (so || {
@@ -2361,7 +2419,7 @@ function SalesOrderForm({ so, customers, employees, products, VAT_RATE, formatDa
                       <input type="number" step="0.01" value={local.items[i].qty || 0} onChange={(e) => handleItemChange(i, 'qty', e.target.value)} />
                     </td>
                     <td>
-                      <input type="text" value={local.items[i].unit || (product ? product.unit : '')} onChange={(e) => handleItemChange(i, 'unit', e.target.value)} />
+                      <UnitSelect value={local.items[i].unit || (product ? product.unit : '')} units={productUnits} onChange={(v) => handleItemChange(i, 'unit', v)} />
                     </td>
                     <td className="text-end">
                       <input type="number" step="0.01" value={local.items[i].unitPrice || 0} onChange={(e) => handleItemChange(i, 'unitPrice', e.target.value)} />
@@ -2476,7 +2534,7 @@ function DeliveryNotesList({ notes, formatDateTH, onAdd, onEdit, onPrint, onIssu
 }
 
 // ========== DELIVERY NOTE FORM ==========
-function DeliveryNoteForm({ dn, customers, products, salesOrders, invoices = [], onPickSource, formatDate, initialData, onSave, onCancel, handleChange, handleItemChange, addItem, removeItem, newDN, theme }) {
+function DeliveryNoteForm({ dn, customers, products, productUnits, salesOrders, invoices = [], onPickSource, formatDate, initialData, onSave, onCancel, handleChange, handleItemChange, addItem, removeItem, newDN, theme }) {
   const { can } = useAuth();
   const canWrite = dn ? can('delivery_notes', 'edit') : can('delivery_notes', 'create');
   const data = initialData || (dn || {
@@ -2601,7 +2659,7 @@ function DeliveryNoteForm({ dn, customers, products, salesOrders, invoices = [],
                     <input type="text" value={it.description || ''} onChange={(e) => handleItemChange(i, 'description', e.target.value)} placeholder="Description" />
                   </td>
                   <td>
-                    <input type="text" value={it.unit || ''} onChange={(e) => handleItemChange(i, 'unit', e.target.value)} />
+                    <UnitSelect value={it.unit || ''} units={productUnits} onChange={(v) => handleItemChange(i, 'unit', v)} />
                   </td>
                   <td className="text-end">
                     <input type="number" step="0.01" value={it.qty || 0} onChange={(e) => handleItemChange(i, 'qty', e.target.value)} />

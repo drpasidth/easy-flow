@@ -1,0 +1,117 @@
+/* Invoice printed onto the pre-printed carbon form (4 self-copies).
+   The sheet is exactly A4 and uses a named page with zero margin so text lands on the
+   pre-printed boxes instead of being pushed by the app's default 12mm print margin. */
+
+@page preprint {
+  size: A4;
+  margin: 0;
+}
+
+.preprint-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: #f1f5f9;
+  min-height: 100%;
+}
+
+.preprint-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.preprint-calib {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.preprint-calib input[type='number'] {
+  width: 64px;
+  padding: 4px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+}
+
+.preprint-note {
+  width: 100%;
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
+}
+
+.preprint-warn {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.preprint-sheet {
+  page: preprint;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  font-family: 'TH SarabunPSK', 'TH Sarabun PSK', 'Sarabun', 'Tahoma', sans-serif;
+  font-size: 16pt; /* default; overridden inline by the font-size control */
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+}
+
+/* Boxes are taller than the line-height so 16pt TH SarabunPSK glyphs are not clipped;
+   the line-height keeps the text centred on the same printed row. */
+.preprint-sheet .pp-text {
+  position: absolute;
+  height: 6mm;
+  line-height: 4mm;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.preprint-sheet .pp-company-name {
+  font-weight: 700;
+  height: 7mm;
+  line-height: 5mm;
+}
+
+.preprint-sheet .pp-company-addr {
+  white-space: pre-wrap;
+  height: 10mm;
+  line-height: 4.5mm;
+}
+
+.preprint-sheet .pp-pre {
+  white-space: pre-wrap;
+  line-height: 4.6mm;
+}
+
+.preprint-fontsize b {
+  display: inline-block;
+  color: #111827;
+}
+
+@media print {
+  .preprint-wrap {
+    display: block;
+    padding: 0;
+    background: #fff;
+    min-height: 0;
+  }
+  .preprint-sheet {
+    box-shadow: none;
+    margin: 0;
+  }
+}

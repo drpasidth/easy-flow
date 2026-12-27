@@ -3,6 +3,8 @@ import { Save, RotateCcw } from 'lucide-react';
 import { DOC_THEMES, getDocThemeColor } from '../utils/docTheme';
 import { DOC_PREFIX_TYPES, PREFIX_PATTERN, DOC_START_MAX, docPrefix, parseDocStart } from '../utils/docNumbers';
 import { setSuperuserCreds } from '../utils/superuserAuth';
+import { PREPRINT_FIELD_GROUPS, PREPRINT_FIELDS, PREPRINT_LAYOUT, getLayoutValue } from '../utils/preprintInvoiceLayout';
+import { normalizeProductUnits, MAX_PRODUCT_UNITS, MAX_PRODUCT_UNIT_LENGTH } from '../utils/productUnits';
 
 // Email parameters: only the superuser can change these (the server enforces it too).
 const EMAIL_FIELDS = ['senderName', 'senderEmail', 'replyTo', 'ccEmail', 'smtpHost', 'smtpPort', 'smtpSecurity', 'smtpUser', 'smtpPassword'];
@@ -64,6 +66,26 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
   const [newBudgetError, setNewBudgetError] = useState('');
   const budgetList = getBudgetYears(form);
   const activeBudget = activeBudgetOf(form);
+  // Product units: the list shown as a dropdown on products and transaction forms.
+  const productUnits = normalizeProductUnits(form.productUnits);
+  const [newUnit, setNewUnit] = useState('');
+
+  const addProductUnit = () => {
+    const name = newUnit.trim();
+    if (!name) return setError('กรุณากรอกชื่อหน่วยสินค้า');
+    if (name.length > MAX_PRODUCT_UNIT_LENGTH) return setError(`ชื่อหน่วยยาวไม่เกิน ${MAX_PRODUCT_UNIT_LENGTH} ตัวอักษร`);
+    if (productUnits.some((u) => u.toLowerCase() === name.toLowerCase())) return setError(`หน่วย "${name}" มีอยู่แล้ว`);
+    if (productUnits.length >= MAX_PRODUCT_UNITS) return setError(`เพิ่มหน่วยได้ไม่เกิน ${MAX_PRODUCT_UNITS} หน่วย`);
+    setError('');
+    setMessage('');
+    setForm((prev) => ({ ...prev, productUnits: [...productUnits, name] }));
+    setNewUnit('');
+  };
+
+  const removeProductUnit = (name) => {
+    setMessage('');
+    setForm((prev) => ({ ...prev, productUnits: productUnits.filter((u) => u !== name) }));
+  };
 
   const openNewBudget = () => {
     const latest = Math.max(...budgetList.map((b) => Number(b.year)));
@@ -213,9 +235,20 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       if (usedPrefixes.has(effective)) return setError(`Prefix "${effective}" ของ ${t.label} ซ้ำกับ ${usedPrefixes.get(effective)}`);
       usedPrefixes.set(effective, t.label);
     }
+    if (productUnits.length === 0) return setError('กรุณาตั้งหน่วยสินค้าอย่างน้อย 1 หน่วย');
     const activeBudget = activeBudgetOf(form);
     const vat = Number(form.vatRate);
     if (form.vatRate === '' || Number.isNaN(vat) || vat < 0) return setError('อัตราภาษีมูลค่าเพิ่มต้องเป็นตัวเลข');
+
+    // Pre-printed invoice form coordinates: only values the user typed are kept (mm).
+    const preprintLayout = {};
+    for (const f of PREPRINT_FIELDS) {
+      const raw = form.preprintLayout?.[f.key];
+      if (raw === undefined || raw === null || String(raw).trim() === '') continue;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return setError(`ตำแหน่ง "${f.label}" (${f.key}) ต้องเป็นตัวเลข`);
+      preprintLayout[f.key] = n;
+    }
 
     setError('');
     const emailOk = await confirmEmailChange();
@@ -241,6 +274,8 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
       quoEmailSubject: (form.quoEmailSubject || '').trim(),
       emailSignature: (form.emailSignature || '').trim(),
       vatRate: String(form.vatRate).trim(),
+      productUnits,
+      preprintLayout,
       docPrefixes,
       // Budget years: full list plus the active one (also kept in budgetYear / budgetYearStartMonth).
       budgetYears: budgetList.map(({ year, startMonth }) => ({ year, startMonth: String(Number(startMonth)) })),
@@ -311,6 +346,40 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
             <label>Phone</label>
             <input type="text" value={form.phone || ''} onChange={(e) => set('phone', e.target.value)} />
           </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="card-title" style={{ marginBottom: '0.5rem' }}>Product Units (หน่วยสินค้า)</div>
+        <div className="meta-line" style={{ marginBottom: '1rem' }}>
+          Units shown as a dropdown on products, quotations, invoices, credit/debit notes, purchase orders, sales orders and delivery notes.
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          <div className="col" style={{ maxWidth: 280 }}>
+            <label>New unit name</label>
+            <input
+              type="text"
+              value={newUnit}
+              maxLength={MAX_PRODUCT_UNIT_LENGTH}
+              placeholder="เช่น ถุง, ม้วน, คู่"
+              onChange={(e) => setNewUnit(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addProductUnit(); } }}
+            />
+          </div>
+          <button type="button" className="btn btn-outline btn-sm" onClick={addProductUnit}>+ Add unit</button>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {productUnits.map((u) => (
+            <span key={u} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #cbd5e1', borderRadius: 999, padding: '4px 6px 4px 12px' }}>
+              {u}
+              <button
+                type="button"
+                aria-label={`Remove ${u}`}
+                onClick={() => removeProductUnit(u)}
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#dc2626', fontSize: 16, lineHeight: 1 }}
+              >×</button>
+            </span>
+          ))}
         </div>
       </div>
 
@@ -430,6 +499,58 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: '0.5rem' }}>
+          <div className="card-title">Pre-printed Invoice Form Position (ตำแหน่งฟอร์มพรีพริ้นท์)</div>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => { setMessage(''); setForm((prev) => ({ ...prev, preprintLayout: {} })); }}
+            disabled={Object.keys(form.preprintLayout || {}).length === 0}
+          >
+            Reset positions to default
+          </button>
+        </div>
+        <div className="meta-line" style={{ marginBottom: '1rem' }}>
+          Distance in millimetres from the top-left corner of the A4 sheet. Empty = built-in default (shown in brackets).
+          Use a small change (0.5 mm) and test-print on blank paper. Click Save Company to apply to Print on pre-printed form.
+        </div>
+        {PREPRINT_FIELD_GROUPS.map((group) => (
+          <div key={group.title} style={{ marginBottom: '1rem' }}>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>{group.title}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8 }}>
+              {group.fields.map((f) => {
+                const def = getLayoutValue(PREPRINT_LAYOUT, f.key);
+                const value = form.preprintLayout?.[f.key];
+                return (
+                  <div className="col" key={f.key}>
+                    <label style={{ fontSize: 13 }}>
+                      {f.label} <span style={{ color: '#94a3b8' }}>({def})</span>
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      placeholder={String(def)}
+                      value={value ?? ''}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setMessage('');
+                        setForm((prev) => {
+                          const next = { ...(prev.preprintLayout || {}) };
+                          if (v === '') delete next[f.key];
+                          else next[f.key] = v;
+                          return { ...prev, preprintLayout: next };
+                        });
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="card" style={{ marginTop: '1rem' }}>

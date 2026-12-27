@@ -22,6 +22,7 @@ export const MODULES = [
   { key: 'journals', label: 'Journals' },
   { key: 'currencies', label: 'Currencies' },
   { key: 'payroll', label: 'Payroll (เงินเดือน)' },
+  { key: 'production_cost', label: 'Production Costing (ต้นทุนการผลิต)' },
   { key: 'company_settings', label: 'Company Settings' },
 ];
 
@@ -59,6 +60,8 @@ export function routeModule(route) {
   // VAT reports: output VAT follows the Invoices right, input VAT follows the Account Payables right.
   if (route === 'vat_output_report' || route === 'vat_pp30') return 'invoices';
   if (route === 'vat_input_report') return 'account_payables';
+  // Production costing: cost of each production lot (materials, labour, overhead).
+  if (route === 'production_lots' || route === 'production_overhead') return 'production_cost';
   if (route === 'currencies') return 'currencies';
   if (route === 'company_settings') return 'company_settings';
   return null;

@@ -1,3 +1,5 @@
+import { DEFAULT_PRODUCT_UNITS } from '../utils/productUnits';
+
 export const VAT_RATE = 0.07;
 
 export const STATUS_LABELS = {
@@ -40,6 +42,7 @@ export const defaultCompany = {
   taxId: '0105555000999',
   phone: '02-123-4567',
   vatRate: '7.00',
+  productUnits: DEFAULT_PRODUCT_UNITS,
   budgetYear: String(new Date().getFullYear()),
   budgetYearStartMonth: '1',
   accentColor: '#7c3aed',
