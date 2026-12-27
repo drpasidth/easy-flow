@@ -42,6 +42,8 @@ export const COLLECTIONS = [
   'payrollRuns',
   'payrollSettings',
   'costCenters',
+  'productionLots',
+  'productionSettings',
   'tenants',
   'supportMessages',
 ];
