@@ -141,7 +141,8 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            company: rec.company, username: rec.username, email: rec.email, plan: rec.plan,
+            company: rec.company, address: rec.address, vat: rec.vat, contact: rec.contact, mobile: rec.mobile,
+            username: rec.username, email: rec.email, plan: rec.plan,
             amount: plan.amount, mimeType: file.type, filename: file.name, dataBase64: base64
           })
         }).then(function (r) {

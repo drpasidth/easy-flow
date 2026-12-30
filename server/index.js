@@ -88,13 +88,16 @@ async function upsertTenant(b, extra) {
   const company = String(b.company || '').trim();
   const username = String(b.username || '').trim();
   const found = tenants.find((t) => t.company === company && t.username === username);
+  // A blank value in a later request (e.g. the transfer-slip upload) keeps what was saved at sign-up,
+  // so the Tax ID and other registration details are not erased.
+  const keep = (key) => String(b[key] || '').trim() || (found && found[key]) || '';
   const fields = {
     company,
-    address: String(b.address || '').trim(),
-    vat: String(b.vat || '').trim(),
-    contact: String(b.contact || '').trim(),
-    mobile: String(b.mobile || '').trim(),
-    email: String(b.email || '').trim(),
+    address: keep('address'),
+    vat: keep('vat'),
+    contact: keep('contact'),
+    mobile: keep('mobile'),
+    email: keep('email'),
     username,
     ...extra,
   };
