@@ -66,7 +66,7 @@ import { normalizeProductUnits } from './utils/productUnits';
 import ActivityLog from './components/ActivityLog';
 import UserManual from './components/UserManual';
 import { CreditDebitNotesList, CreditDebitNoteForm, CDN_TYPES } from './components/CreditDebitNotes';
-import { docPrefix, docStartNumber } from './utils/docNumbers';
+import { docPrefix, docStartNumber, docNumberMode, normalizeDocNo } from './utils/docNumbers';
 
 const formatCurrency = (n) => Number(n || 0).toLocaleString('en-US', {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -474,12 +474,31 @@ function App() {
   ]);
   const [editingQT, setEditingQT] = useState(null);
 
-  const saveQuotation = (form) => {
+  // Number for a NEW document. Auto: the running number. Manual: the number the user typed, which must be
+  // filled in and not used by another document of the same type. Returns the number, or null after a warning
+  // (the caller then stops and the form stays open).
+  const pickNewDocNo = (key, prefix, list, typed, startAt = 1) => {
+    if (docNumberMode(company, key) !== 'manual') return nextDocNo(prefix, list, startAt);
+    const no = normalizeDocNo(typed);
+    if (!no) {
+      window.alert('กรุณาใส่เลขที่เอกสาร (Please enter the document number)');
+      return null;
+    }
+    if (list.some((x) => normalizeDocNo(x.no) === no)) {
+      window.alert(`เลขที่เอกสาร ${no} มีอยู่แล้ว กรุณาใช้เลขอื่น (Document number ${no} already exists)`);
+      return null;
+    }
+    return no;
+  };
+
+  const saveQuotation = ({ manualNo, ...form }) => {
     if (editingQT) {
       // Keep the invoice link (invoiceNo) so a converted quotation still shows Converted and can be reset after editing.
       setQuotations(quotations.map((q) => (q.id === editingQT.id ? { ...form, id: q.id, no: q.no, invoiceNo: q.invoiceNo || '', soNo: q.soNo || '' } : q)));
     } else {
-      setQuotations([{ ...form, id: Date.now(), no: nextDocNo(docPrefix(company, 'quotation'), quotations, docStartNumber(company, 'quotation')) }, ...quotations]);
+      const no = pickNewDocNo('quotation', docPrefix(company, 'quotation'), quotations, manualNo, docStartNumber(company, 'quotation'));
+      if (!no) return false;
+      setQuotations([{ ...form, id: Date.now(), no }, ...quotations]);
     }
     setEditingQT(null);
     setView('quotations');
@@ -542,7 +561,7 @@ function App() {
 
   // Saves a new invoice. If it came from a quotation, links the quotation to it.
   const [editingInvoice, setEditingInvoice] = useState(null);
-  const saveInvoice = (form) => {
+  const saveInvoice = ({ manualNo, ...form }) => {
     if (editingInvoice) {
       // Edit: keep id, number, quotation link, status and receipt link of the existing invoice.
       setInvoices(invoices.map((x) => (x.id === editingInvoice.id ? { ...x, ...form } : x)));
@@ -550,11 +569,13 @@ function App() {
       setView('invoices');
       return;
     }
+    const no = pickNewDocNo('invoice', docPrefix(company, 'invoice'), invoices, manualNo, docStartNumber(company, 'invoice'));
+    if (!no) return false;
     const qt = convertingQT;
     const inv = {
       ...form,
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'invoice'), invoices, docStartNumber(company, 'invoice')),
+      no,
       quotationNo: qt ? qt.no : '',
       status: 'unpaid',
       receiptNo: '',
@@ -582,9 +603,11 @@ function App() {
   const createReceipt = (inv, opts) => {
     if (inv.status === 'paid') return window.alert(`ใบแจ้งหนี้นี้ออกใบเสร็จแล้ว (${inv.receiptNo})`);
     if (!opts && !window.confirm(`ออกใบเสร็จรับเงินจากใบแจ้งหนี้ ${inv.no} ใช่หรือไม่?`)) return;
+    const no = pickNewDocNo('receipt', docPrefix(company, 'receipt'), receipts, opts?.manualNo, docStartNumber(company, 'receipt'));
+    if (!no) return false;
     const rc = {
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'receipt'), receipts, docStartNumber(company, 'receipt')),
+      no,
       rcdate: opts?.rcdate || formatDate(new Date()),
       method: opts?.method || 'cash',
       invoiceNo: inv.no,
@@ -673,8 +696,8 @@ function App() {
       setEditingReceiptRec(null);
       return setView('receipts');
     }
+    if (createReceipt(inv, opts) === false) return;
     setConvertingINV(null);
-    createReceipt(inv, opts);
   };
   const cancelReceiptForm = () => {
     const fromINV = convertingINV;
@@ -744,7 +767,7 @@ function App() {
   const [creditDebitNotes, setCreditDebitNotes] = usePersistentState('creditDebitNotes', []);
   const [editingCDN, setEditingCDN] = useState(null);
   const [newCDNType, setNewCDNType] = useState('credit');
-  const saveCreditDebitNote = (draft) => {
+  const saveCreditDebitNote = ({ manualNo, ...draft }) => {
     const type = draft.type === 'debit' ? 'debit' : 'credit';
     const rec = { ...draft, type };
     if (editingCDN) {
@@ -753,7 +776,9 @@ function App() {
       const cdnKey = type === 'debit' ? 'debitNote' : 'creditNote';
       const prefix = docPrefix(company, cdnKey);
       const sameType = creditDebitNotes.filter((n) => n.type === type);
-      setCreditDebitNotes([{ ...rec, id: Date.now(), no: nextDocNo(prefix, sameType, docStartNumber(company, cdnKey)), createdAt: new Date().toISOString() }, ...creditDebitNotes]);
+      const no = pickNewDocNo(cdnKey, prefix, sameType, manualNo, docStartNumber(company, cdnKey));
+      if (!no) return;
+      setCreditDebitNotes([{ ...rec, id: Date.now(), no, createdAt: new Date().toISOString() }, ...creditDebitNotes]);
     }
     setEditingCDN(null);
     setView('credit_debit_notes');
@@ -1083,9 +1108,11 @@ function App() {
     const customer = customers.find((c) => c.id === newSO.customerId);
     const salesperson = employees.find((e) => e.id === newSO.salespersonId);
     const qt = editingSO ? null : convertingSOQT;
+    const no = pickNewDocNo('salesOrder', docPrefix(company, 'salesOrder'), salesOrders, newSO.manualNo, docStartNumber(company, 'salesOrder'));
+    if (!no) return;
     const so = {
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'salesOrder'), salesOrders, docStartNumber(company, 'salesOrder')),
+      no,
       quotationNo: qt ? qt.no : '',
       sodate: newSO.sodate,
       expectedDate: newSO.expectedDate,
@@ -1215,9 +1242,11 @@ function App() {
   const saveDeliveryNote = () => {
     const customer = customers.find((c) => c.id === newDN.customerId);
     const so = salesOrders.find((s) => s.no === newDN.soNo);
+    const no = pickNewDocNo('deliveryNote', docPrefix(company, 'deliveryNote'), deliveryNotes, newDN.manualNo, docStartNumber(company, 'deliveryNote'));
+    if (!no) return;
     const dn = {
       id: Date.now(),
-      no: nextDocNo(docPrefix(company, 'deliveryNote'), deliveryNotes, docStartNumber(company, 'deliveryNote')),
+      no,
       dndate: newDN.dndate,
       customerId: newDN.customerId || '',
       customerName: customer ? customer.name : '',
@@ -1591,6 +1620,7 @@ function App() {
             addItem={addItem}
             removeItem={removeItem}
             newSO={newSO}
+            docNoMode={docNumberMode(company, 'salesOrder')}
           />
         );
       case 'sales_order_print':
@@ -1692,6 +1722,7 @@ function App() {
             addItem={addDNItem}
             removeItem={removeDNItem}
             newDN={newDN}
+            docNoMode={docNumberMode(company, 'deliveryNote')}
           />
         );
       case 'delivery_note_print':
@@ -1921,6 +1952,7 @@ function App() {
             onCancel={cancelInvoiceForm}
             initial={editingInvoice ? editingInvoice : convertingQT ? invoiceDraftFromQuotation(convertingQT) : undefined}
             editNo={editingInvoice?.no}
+            docNoMode={docNumberMode(company, 'invoice')}
             sourceQuotationNo={convertingQT?.no}
             theme={getDocThemeColor(company, 'invoice')}
           />
@@ -1974,6 +2006,7 @@ function App() {
             onCancel={cancelReceiptForm}
             presetInvoice={convertingINV || undefined}
             editing={editingReceiptRec || undefined}
+            docNoMode={docNumberMode(company, 'receipt')}
             theme={getDocThemeColor(company, 'receipt')}
           />
         );
@@ -2005,6 +2038,7 @@ function App() {
             computeTotals={computeTotals}
             onSave={saveQuotation}
             onSaveContact={saveContact}
+            docNoMode={docNumberMode(company, 'quotation')}
             onCancel={() => { setEditingQT(null); setView('quotations'); }}
             theme={getDocThemeColor(company, 'quotation')}
           />
@@ -2362,7 +2396,7 @@ function SalesOrdersList({ orders, statusLabels, getStatusBadge, formatDateTH, o
 }
 
 // ========== SALES ORDER FORM ==========
-function SalesOrderForm({ so, customers, employees, products, productUnits, VAT_RATE, formatDate, formatCurrency, initialData, onSave, onCancel, computeTotals, handleChange, handleItemChange, addItem, removeItem, newSO }) {
+function SalesOrderForm({ so, customers, employees, products, productUnits, VAT_RATE, formatDate, formatCurrency, initialData, onSave, onCancel, computeTotals, handleChange, handleItemChange, addItem, removeItem, newSO, docNoMode }) {
   const { can } = useAuth();
   const canWrite = so ? can('sales_orders', 'edit') : can('sales_orders', 'create');
   const data = initialData || (so || {
@@ -2399,6 +2433,14 @@ function SalesOrderForm({ so, customers, employees, products, productUnits, VAT_
         </div>
       </div>
       <div className="card">
+        {!so && docNoMode === 'manual' && (
+          <div className="row-2" style={{ marginBottom: '1rem' }}>
+            <div className="col">
+              <label>Sales Order Number</label>
+              <input type="text" value={local.manualNo || ''} placeholder="เช่น SO-0001" onChange={(e) => handleField('manualNo', e.target.value)} />
+            </div>
+          </div>
+        )}
         <div className="row-2">
           <div className="col">
             <label>Customer</label>
@@ -2633,7 +2675,7 @@ function DeliveryNotesList({ notes, formatDateTH, onAdd, onEdit, onPrint, onIssu
 }
 
 // ========== DELIVERY NOTE FORM ==========
-function DeliveryNoteForm({ dn, customers, products, productUnits, salesOrders, invoices = [], onPickSource, formatDate, initialData, onSave, onCancel, handleChange, handleItemChange, addItem, removeItem, newDN, theme }) {
+function DeliveryNoteForm({ dn, customers, products, productUnits, salesOrders, invoices = [], onPickSource, formatDate, initialData, onSave, onCancel, handleChange, handleItemChange, addItem, removeItem, newDN, theme, docNoMode }) {
   const { can } = useAuth();
   const canWrite = dn ? can('delivery_notes', 'edit') : can('delivery_notes', 'create');
   const data = initialData || (dn || {
@@ -2674,6 +2716,14 @@ function DeliveryNoteForm({ dn, customers, products, productUnits, salesOrders, 
         </div>
       </div>
       <div className="card">
+        {!dn && docNoMode === 'manual' && (
+          <div className="row-2" style={{ marginBottom: '1rem' }}>
+            <div className="col">
+              <label>Delivery Note Number</label>
+              <input type="text" value={local.manualNo || ''} placeholder="เช่น DN-0001" onChange={(e) => handleField('manualNo', e.target.value)} />
+            </div>
+          </div>
+        )}
         <div className="row-2">
           <div className="col">
             <label>Customer</label>

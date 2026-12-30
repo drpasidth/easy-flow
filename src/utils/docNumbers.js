@@ -30,3 +30,17 @@ export function parseDocStart(value) {
 export function docStartNumber(company, key) {
   return parseDocStart(company?.docStartNumbers?.[key]) ?? 1;
 }
+
+// Numbering mode per document type: 'auto' (running number, the default) or 'manual' (the user types the number
+// when creating the document; it must be unique among documents of the same type).
+export const DOC_NUMBER_MODES = [
+  { key: 'auto', label: 'Auto' },
+  { key: 'manual', label: 'Manual' },
+];
+export function docNumberMode(company, key) {
+  return company?.docNumberModes?.[key] === 'manual' ? 'manual' : 'auto';
+}
+// Document numbers are compared in upper case without surrounding spaces.
+export function normalizeDocNo(value) {
+  return String(value ?? '').trim().toUpperCase();
+}

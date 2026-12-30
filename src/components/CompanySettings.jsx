@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Save, RotateCcw } from 'lucide-react';
 import { DOC_THEMES, getDocThemeColor } from '../utils/docTheme';
-import { DOC_PREFIX_TYPES, PREFIX_PATTERN, DOC_START_MAX, docPrefix, parseDocStart } from '../utils/docNumbers';
+import { DOC_PREFIX_TYPES, PREFIX_PATTERN, DOC_START_MAX, DOC_NUMBER_MODES, docPrefix, parseDocStart, docNumberMode } from '../utils/docNumbers';
 import { setSuperuserCreds } from '../utils/superuserAuth';
 import { PREPRINT_FIELD_GROUPS, PREPRINT_FIELDS, PREPRINT_LAYOUT, getLayoutValue } from '../utils/preprintInvoiceLayout';
 import { normalizeProductUnits, MAX_PRODUCT_UNITS, MAX_PRODUCT_UNIT_LENGTH } from '../utils/productUnits';
@@ -221,6 +221,11 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
     // Document number prefixes: blank = default. Must be valid and unique across all document types.
     const docPrefixes = {};
     const docStartNumbers = {};
+    // Only manual types are stored; missing = auto.
+    const docNumberModes = {};
+    for (const t of DOC_PREFIX_TYPES) {
+      if (docNumberMode(form, t.key) === 'manual') docNumberModes[t.key] = 'manual';
+    }
     const usedPrefixes = new Map();
     for (const t of DOC_PREFIX_TYPES) {
       const value = String(form.docPrefixes?.[t.key] || '').trim().toUpperCase();
@@ -256,6 +261,7 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
     onSave({
       ...form,
       docStartNumbers,
+      docNumberModes,
       name_th: form.name_th.trim(),
       name_en: (form.name_en || '').trim(),
       address_th: (form.address_th || '').trim(),
@@ -685,10 +691,25 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
           Leave the prefix blank to use the default shown. Applies to new documents only; existing numbers are not changed.
           If a higher number is already used, the next number goes after it so no number is repeated.
           Prefix: letters, digits and "-", up to 10 characters.
+          <br />
+          Numbering: <b>Auto</b> = the system assigns the number. <b>Manual</b> = the user types the number when creating
+          the document; a number already used by another document of the same type is refused.
         </div>
         <div className="row-2">
           {DOC_PREFIX_TYPES.map((t) => (
             <div className="col" key={t.key} style={{ marginBottom: '0.75rem' }}>
+              <label>{t.label} Numbering</label>
+              <select
+                value={docNumberMode(form, t.key)}
+                onChange={(e) => {
+                  setMessage('');
+                  const value = e.target.value;
+                  setForm((prev) => ({ ...prev, docNumberModes: { ...(prev.docNumberModes || {}), [t.key]: value } }));
+                }}
+                style={{ marginBottom: '0.5rem' }}
+              >
+                {DOC_NUMBER_MODES.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+              </select>
               <label>{t.label} Prefix</label>
               <input
                 type="text"

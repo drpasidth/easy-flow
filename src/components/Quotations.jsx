@@ -144,10 +144,12 @@ export function QuotationsList({ quotations, invoices = [], formatDateTH, format
 
 // quotation = existing record to edit, or null to create a new one.
 // onSave receives the full record (totals included); App assigns id/no.
-export function QuotationForm({ quotation, customers, employees, products, formatDate, formatCurrency, computeTotals, onSave, onCancel, onSaveContact, theme }) {
+export function QuotationForm({ quotation, customers, employees, products, formatDate, formatCurrency, computeTotals, onSave, onCancel, onSaveContact, theme, docNoMode }) {
   const [local, setLocal] = useState(() => (quotation
     ? { ...quotation, items: quotation.items.map((it) => ({ ...it })) }
     : blankQuotation(formatDate)));
+  // Manual numbering (new quotations only): the typed number is checked when saving.
+  const [manualNo, setManualNo] = useState('');
   const [error, setError] = useState('');
   const [showContact, setShowContact] = useState(false);
   const handleNewContact = (rec) => {
@@ -207,6 +209,7 @@ export function QuotationForm({ quotation, customers, employees, products, forma
     const salesperson = employees.find((e) => e.id === local.salespersonId);
     onSave({
       ...local,
+      manualNo,
       customerName: customer ? customer.name : '',
       customerTaxId: customer ? customer.taxId : '',
       customerAddress: customer ? customer.address : '',
@@ -238,6 +241,14 @@ export function QuotationForm({ quotation, customers, employees, products, forma
       {error && <div className="card" style={{ color: '#dc2626', marginBottom: 12 }}>{error}</div>}
 
       <div className="card">
+        {!quotation && docNoMode === 'manual' && (
+          <div className="row-2" style={{ marginBottom: '1rem' }}>
+            <div className="col">
+              <label>Quotation Number</label>
+              <input type="text" value={manualNo} placeholder="เช่น QT-0001" onChange={(e) => setManualNo(e.target.value)} />
+            </div>
+          </div>
+        )}
         <div className="row-2">
           <div className="col">
             <label>Customer</label>

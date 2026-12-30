@@ -156,7 +156,7 @@ const blankInvoiceItem = () => ({ productId: '', productName: '', productCode: '
 
 // Create a new invoice directly (not from a quotation). App assigns id/no/status.
 // initial: optional starting values (e.g. copied from a quotation). sourceQuotationNo: shown in the title.
-export function InvoiceForm({ customers, employees, products, formatDate, formatCurrency, computeTotals, onSave, onCancel, onSaveContact, initial, sourceQuotationNo, editNo, theme }) {
+export function InvoiceForm({ customers, employees, products, formatDate, formatCurrency, computeTotals, onSave, onCancel, onSaveContact, initial, sourceQuotationNo, editNo, theme, docNoMode }) {
   const [local, setLocal] = useState(() => ({
     customerId: '', invdate: formatDate(new Date()), dueDate: '',
     salespersonId: '', projectName: '', paymentTerms: '', note: '',
@@ -164,6 +164,8 @@ export function InvoiceForm({ customers, employees, products, formatDate, format
     items: [blankInvoiceItem()],
     ...(initial || {}),
   }));
+  // Manual numbering (new invoices only): the typed number is checked when saving.
+  const [manualNo, setManualNo] = useState('');
   const [error, setError] = useState('');
   const [showContact, setShowContact] = useState(false);
 
@@ -213,6 +215,7 @@ export function InvoiceForm({ customers, employees, products, formatDate, format
     setError('');
     const salesperson = employees.find((e) => e.id === local.salespersonId);
     onSave({
+      manualNo,
       invdate: local.invdate,
       dueDate: local.dueDate,
       quotationNo: '',
@@ -258,6 +261,14 @@ export function InvoiceForm({ customers, employees, products, formatDate, format
       {error && <div className="card" style={{ color: '#dc2626', marginBottom: 12 }}>{error}</div>}
 
       <div className="card">
+        {!editNo && docNoMode === 'manual' && (
+          <div className="row-2" style={{ marginBottom: '1rem' }}>
+            <div className="col">
+              <label>Invoice Number</label>
+              <input type="text" value={manualNo} placeholder="เช่น IV-0001" onChange={(e) => setManualNo(e.target.value)} />
+            </div>
+          </div>
+        )}
         <div className="row-2">
           <div className="col">
             <label>Customer</label>

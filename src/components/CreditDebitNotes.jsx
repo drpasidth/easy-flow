@@ -7,6 +7,7 @@ import { DocHeader, Totals, SignatureFooter, PrintToolbar } from './PrintDocumen
 import { getDocThemeColor, themeStyle } from '../utils/docTheme';
 import { bahttext } from '../utils/bahttext';
 import { VAT_RATE } from '../data/mockData';
+import { docNumberMode } from '../utils/docNumbers';
 
 // Credit note (ใบลดหนี้): reduces what the customer owes.
 // Debit note (ใบเพิ่มหนี้): increases what the customer owes.
@@ -130,6 +131,8 @@ export function CreditDebitNoteForm({ type, doc, customers, invoices = [], produ
 
   const info = CDN_TYPES[draft.type] || CDN_TYPES.credit;
   const theme = getDocThemeColor(company, THEME_KEY);
+  // Manual numbering (new notes only): draft.manualNo is checked by App when saving.
+  const numberMode = docNumberMode(company, draft.type === 'debit' ? 'debitNote' : 'creditNote');
   const totals = calcCDNTotals(draft.items, draft.useVat, draft.vatType);
 
   const set = (field, value) => setDraft((d) => ({ ...d, [field]: value }));
@@ -209,6 +212,14 @@ export function CreditDebitNoteForm({ type, doc, customers, invoices = [], produ
         </div>
       </div>
       <div className="card">
+        {!doc && numberMode === 'manual' && (
+          <div className="row-2" style={{ marginBottom: '1rem' }}>
+            <div className="col">
+              <label>{info.label} Number</label>
+              <input type="text" value={draft.manualNo || ''} placeholder={draft.type === 'debit' ? 'เช่น DB-0001' : 'เช่น CN-0001'} onChange={(e) => set('manualNo', e.target.value)} />
+            </div>
+          </div>
+        )}
         <div className="row-2">
           <div className="col">
             <label>Customer</label>

@@ -146,7 +146,7 @@ export const isCashOrBankAccount = (a, accounts = []) => {
 // Cash on hand (1110) vs bank accounts. Cash payments always deposit to cash on hand.
 const isCashOnHand = (a) => String(a.code) === '1110' || /เงินสด|cash on hand/i.test(`${a.nameTh || ''} ${a.nameEn || ''}`);
 
-export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrency, onSave, onCancel, presetInvoice, editing, theme }) {
+export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrency, onSave, onCancel, presetInvoice, editing, theme, docNoMode }) {
   const unpaid = invoices.filter((inv) => inv.status !== 'paid');
   const choices = editing ? invoices.filter((inv) => inv.no === editing.invoiceNo) : unpaid;
   const cashBankAccounts = accounts.filter((a) => isCashOrBankAccount(a, accounts));
@@ -157,6 +157,8 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
     if (editing) return String(choices[0]?.id ?? '');
     return presetInvoice ? String(presetInvoice.id) : '';
   });
+  // Manual numbering (new receipts only): the typed number is checked when saving.
+  const [manualNo, setManualNo] = React.useState('');
   const [rcdate, setRcdate] = React.useState(() => editing?.rcdate || formatDate(new Date()));
   const [method, setMethod] = React.useState(() => editing?.method || 'cash');
   const [note, setNote] = React.useState(() => editing?.note || '');
@@ -229,6 +231,7 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
     if (netReceived < 0) return setError('ยอดรายการหักมากกว่ายอดใบแจ้งหนี้');
     setError('');
     onSave(inv, {
+      manualNo,
       rcdate,
       method,
       note,
@@ -277,6 +280,14 @@ export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrenc
       <div className="card">
         {!editing && unpaid.length === 0 && (
           <div className="text-muted">ไม่มีใบแจ้งหนี้ที่ยังไม่ชำระ (No unpaid invoices)</div>
+        )}
+        {!editing && docNoMode === 'manual' && (
+          <div className="row-2" style={{ marginBottom: '1rem' }}>
+            <div className="col">
+              <label>Receipt Number</label>
+              <input type="text" value={manualNo} placeholder="เช่น RC-0001" onChange={(e) => setManualNo(e.target.value)} />
+            </div>
+          </div>
         )}
         <div className="row-2">
           <div className="col">
