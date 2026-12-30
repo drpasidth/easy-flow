@@ -1826,7 +1826,10 @@ function App() {
           <PayrollSettings
             settings={payrollSettings}
             onSave={(s) => setPayrollSettings(normalizePayrollSettings(s))}
+            employees={payrollEmployees}
+            onImportEmployees={setPayrollEmployees}
             canEdit={can('company_settings', 'edit')}
+            canEditEmployees={can('payroll', 'edit')}
           />
         );
       case 'wht_records':

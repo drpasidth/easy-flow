@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Save, RotateCcw, Plus, Trash2 } from 'lucide-react';
+import { Save, RotateCcw, Plus, Trash2, Download, Upload } from 'lucide-react';
 import { DEFAULT_PAYROLL_SETTINGS, normalizePayrollSettings } from '../utils/payroll';
+import { exportEmployees, readSpreadsheet, parseEmployeeRows, mergeEmployees } from '../utils/payrollEmployeeIO';
 
 // Settings > Payroll Settings: personal allowances, social security, expense deduction and tax brackets.
 // Saved as one record in SQLite (collection "payrollSettings").
@@ -24,11 +25,43 @@ const toForm = (s) => {
   return form;
 };
 
-export default function PayrollSettings({ settings, onSave, canEdit = true }) {
+export default function PayrollSettings({ settings, onSave, employees = [], onImportEmployees, canEdit = true, canEditEmployees = canEdit }) {
   const [form, setForm] = useState(() => toForm(settings));
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [importErrors, setImportErrors] = useState([]);
   const set = (patch) => { setMessage(''); setForm((f) => ({ ...f, ...patch })); };
+
+  // Employee import: read the file, validate rows, confirm, then merge by employee code.
+  const handleImport = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = ''; // allow choosing the same file again
+    if (!file || !onImportEmployees) return;
+    setMessage('');
+    setError('');
+    setImportErrors([]);
+    let parsed;
+    try {
+      parsed = parseEmployeeRows(await readSpreadsheet(file));
+    } catch (err) {
+      return setError(`อ่านไฟล์ไม่ได้: ${err.message}`);
+    }
+    const { records, errors } = parsed;
+    if (records.length === 0) {
+      setImportErrors(errors);
+      return setError('ไม่สามารถนำเข้าได้ ตรวจสอบรูปแบบไฟล์');
+    }
+    const { merged, added, updated } = mergeEmployees(employees, records);
+    const ok = window.confirm(
+      `นำเข้าพนักงาน ${records.length} คน (เพิ่มใหม่ ${added}, อัปเดต ${updated})` +
+      (errors.length ? `\nข้าม ${errors.length} บรรทัดที่มีข้อผิดพลาด` : '') +
+      '\n\nดำเนินการต่อหรือไม่?',
+    );
+    if (!ok) return;
+    onImportEmployees(merged);
+    setImportErrors(errors);
+    setMessage(`นำเข้าสำเร็จ: เพิ่มใหม่ ${added} คน, อัปเดต ${updated} คน`);
+  };
   const setBracket = (i, patch) => set({ brackets: form.brackets.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   const addBracket = () => set({ brackets: [...form.brackets, { upTo: '', rate: '35' }] });
   const removeBracket = (i) => set({ brackets: form.brackets.filter((_, j) => j !== i) });
@@ -76,6 +109,42 @@ export default function PayrollSettings({ settings, onSave, canEdit = true }) {
       {message && <div className="card" style={{ color: '#16a34a', marginBottom: 12 }}>{message}</div>}
       <div className="text-muted" style={{ marginBottom: 12, fontSize: 12 }}>
         ค่าเริ่มต้นเป็นอัตราทั่วไปของบุคคลธรรมดา กรุณาตรวจสอบกับกรมสรรพากรและประกันสังคมก่อนใช้งานจริง
+      </div>
+
+      <div className="card" style={{ marginBottom: 12 }}>
+        <div className="page-title" style={{ fontSize: 16, marginBottom: 8 }}>ข้อมูลพนักงาน (นำเข้า / ส่งออก)</div>
+        <div className="text-muted" style={{ fontSize: 12, marginBottom: 12 }}>
+          นำเข้าไฟล์ Excel (.xlsx) หรือ CSV ที่มีแถวแรกเป็นหัวคอลัมน์ ถ้ารหัสพนักงานตรงกับที่มีอยู่แล้ว ระบบจะอัปเดตข้อมูลเดิม
+          ถ้าไม่มีรหัสหรือรหัสใหม่ ระบบจะเพิ่มพนักงานใหม่ (ไม่ลบพนักงานเดิม)
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn btn-outline" onClick={() => exportEmployees(employees, 'payroll-employees', 'xlsx')}>
+            <Download size={16} /> ส่งออก Excel
+          </button>
+          <button className="btn btn-outline" onClick={() => exportEmployees(employees, 'payroll-employees', 'csv')}>
+            <Download size={16} /> ส่งออก CSV
+          </button>
+          <button className="btn btn-outline" onClick={() => exportEmployees([], 'payroll-employees-template', 'xlsx')}>
+            <Download size={16} /> ดาวน์โหลดแม่แบบ
+          </button>
+          {canEditEmployees && onImportEmployees && (
+            <label className="btn btn-primary" style={{ cursor: 'pointer', margin: 0 }}>
+              <Upload size={16} /> นำเข้าพนักงาน
+              <input type="file" accept=".xlsx,.xls,.csv" style={{ display: 'none' }} onChange={handleImport} />
+            </label>
+          )}
+        </div>
+        <div className="text-muted" style={{ fontSize: 12, marginTop: 8 }}>
+          จำนวนพนักงานปัจจุบัน: {employees.length} คน
+        </div>
+        {importErrors.length > 0 && (
+          <div style={{ marginTop: 12, color: '#b45309', fontSize: 13 }}>
+            <div>ข้อผิดพลาดที่ข้ามไป ({importErrors.length} รายการ):</div>
+            <ul style={{ margin: '4px 0 0 18px', maxHeight: 160, overflowY: 'auto' }}>
+              {importErrors.map((err) => <li key={err}>{err}</li>)}
+            </ul>
+          </div>
+        )}
       </div>
 
       <div className="card">
