@@ -135,8 +135,13 @@ export function ReceiptsList({ receipts, formatDateTH, formatCurrency, onAdd, on
 // Create a receipt from an unpaid invoice. App assigns the receipt no. and marks the invoice paid.
 // presetInvoice: optional unpaid invoice to start with (from "Convert to Receipt" on the invoice list).
 // editing: an existing receipt. Its invoice is fixed and only the payment details (date, method, note) change.
-// Cash and bank accounts a receipt can be deposited into (postable asset accounts 1100–1129).
-export const isCashOrBankAccount = (a) => !!a && a.postable !== false && a.type === 'asset' && /^11[0-2]\d$/.test(String(a.code));
+// Cash and bank accounts a receipt can be deposited into (postable asset accounts 1100–1129, standard NNNN or Express NNNN-NN).
+// Parent accounts (groups such as 1110-00 or 1112-00) are skipped; only their children can receive money.
+export const isCashOrBankAccount = (a, accounts = []) => {
+  if (!a || a.postable === false || a.type !== 'asset') return false;
+  if (!/^11[0-2]\d(-\d\d)?$/.test(String(a.code))) return false;
+  return !accounts.some((c) => String(c.parentCode || '') === String(a.code));
+};
 
 // Cash on hand (1110) vs bank accounts. Cash payments always deposit to cash on hand.
 const isCashOnHand = (a) => String(a.code) === '1110' || /เงินสด|cash on hand/i.test(`${a.nameTh || ''} ${a.nameEn || ''}`);
@@ -144,7 +149,7 @@ const isCashOnHand = (a) => String(a.code) === '1110' || /เงินสด|cas
 export function ReceiptForm({ invoices, accounts = [], formatDate, formatCurrency, onSave, onCancel, presetInvoice, editing, theme }) {
   const unpaid = invoices.filter((inv) => inv.status !== 'paid');
   const choices = editing ? invoices.filter((inv) => inv.no === editing.invoiceNo) : unpaid;
-  const cashBankAccounts = accounts.filter(isCashOrBankAccount);
+  const cashBankAccounts = accounts.filter((a) => isCashOrBankAccount(a, accounts));
   const cashAccounts = cashBankAccounts.filter(isCashOnHand);
   const bankAccounts = cashBankAccounts.filter((a) => !isCashOnHand(a));
   const expenseAccounts = accounts.filter((a) => a.postable !== false && a.type === 'expense');

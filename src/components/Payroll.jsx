@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Edit, Trash2, Save, ArrowLeft, RefreshCw, UserPlus, Wallet, RotateCcw } from 'lucide-react';
 import { PAY_TYPES, calcPayrollRow, annualSummaryRows, monthlyWithholdingBreakdown } from '../utils/payroll';
-import { bankAccountOptions, buildPayrollJournalLines, PAYROLL_CASH_CODE } from '../utils/bankPosting';
+import { bankAccountOptions, buildPayrollJournalLines, payrollCashCode } from '../utils/bankPosting';
 
 // Financial Management > เงินเดือน (Payroll): employee list, monthly pay and the yearly ภ.ง.ด.91 summary.
 // Data is kept in SQLite: payrollEmployees, payrollRuns (one row per employee per month).
@@ -498,9 +498,10 @@ function MonthlyPayroll({ employees, runs, setRuns, settings, accounts, onPaySal
 // จ่ายเงินเดือน: choose cash or a bank account, preview the VJ lines, then post to Virtual Journals.
 function PaySalaryModal({ period, rows, accounts, defaultDate, onConfirm, onCancel }) {
   const bankOptions = bankAccountOptions(accounts);
-  const cashOption = { code: PAYROLL_CASH_CODE, label: 'เงินสด (1101)' };
+  const cashCode = payrollCashCode(accounts);
+  const cashOption = { code: cashCode, label: `เงินสด (${cashCode})` };
   const options = [cashOption, ...bankOptions.map((b) => ({ code: b.code, label: `${b.label} (${b.code})` }))];
-  const [payCode, setPayCode] = useState(PAYROLL_CASH_CODE);
+  const [payCode, setPayCode] = useState(cashCode);
   const [date, setDate] = useState(defaultDate || '');
   const [error, setError] = useState('');
 
