@@ -10,7 +10,8 @@ export function installTenantFetch() {
   const nativeFetch = window.fetch.bind(window);
   window.fetch = (input, init = {}) => {
     const url = typeof input === 'string' ? input : input?.url || '';
-    const isData = url.startsWith('/api/collections/');
+    // /api/tenant/reset (tenant admin "start new business") also needs the tenant header.
+    const isData = url.startsWith('/api/collections/') || url === '/api/tenant/reset';
     // AI chat / AI-OCR: every tenant calls the same n8n webhook (set on the server); these headers
     // tell the server and the webhook which tenant and user the request came from.
     const isAi = url.startsWith('/api/ai-');

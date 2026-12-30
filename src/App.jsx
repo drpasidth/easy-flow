@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  Plus, Edit, Trash2, Save, ArrowLeft, Search, RefreshCw, Printer, Truck,
+  Plus, Edit, Trash2, Save, ArrowLeft, Search, RefreshCw, Printer, Truck, Download,
 } from 'lucide-react';
+import ShopeeImportModal from './components/ShopeeImportModal';
 import SidebarMenu from './components/SidebarMenu';
 import { useI18n } from './i18n/i18n';
 import ChartOfAccounts from './components/ChartOfAccounts';
@@ -14,6 +15,7 @@ import { useAuth } from './components/AuthGate';
 import { DEFAULT_USERS, routeModule } from './data/users';
 import { QuotationsList, QuotationForm } from './components/Quotations';
 import Contacts from './components/Contacts';
+import { contactKey, findContactByKey } from './utils/contactId';
 import Products from './components/Products';
 import StockIssueReceive from './components/StockIssueReceive';
 import { PrintPreviewModal } from './components/PrintDocuments';
@@ -51,6 +53,7 @@ import {
   customers as sampleCustomers, employees, products as sampleProducts, VAT_RATE, STATUS_LABELS, defaultCompany,
 } from './data/mockData';
 import { STANDARD_COA, buildSalesJournalLines, buildReceiptJournalLines, withParents } from './data/chartOfAccounts';
+import { templateAccounts } from './data/coaTemplates';
 import JournalForm from './components/JournalForm';
 import ProductionCosting from './components/ProductionCosting';
 import ProductionOverheadSettings from './components/ProductionOverheadSettings';
@@ -374,6 +377,11 @@ function App() {
     : postChequeToJV(row, clearedDate, bankCode));
 
   const saveContact = (rec) => {
+    const dup = findContactByKey(contactList, rec.customerId, rec.id ?? null);
+    if (dup) {
+      window.alert(`contact_ID "${rec.customerId}" ซ้ำกับ ${dup.name}`);
+      return null;
+    }
     if (rec.id) {
       setContactList(contactList.map((c) => (c.id === rec.id ? rec : c)));
       return rec;
@@ -381,6 +389,23 @@ function App() {
     const created = { ...rec, id: String(Date.now()) };
     setContactList([created, ...contactList]);
     return created;
+  };
+  // Rows whose contact_ID already exists (or repeats earlier in the same file) are skipped.
+  const importContacts = (recs) => {
+    const stamp = Date.now();
+    const used = new Set(contactList.map((c) => contactKey(c.customerId)).filter(Boolean));
+    const created = [];
+    let skipped = 0;
+    recs.forEach((r, i) => {
+      const key = contactKey(r.customerId);
+      if (key) {
+        if (used.has(key)) { skipped++; return; }
+        used.add(key);
+      }
+      created.push({ ...r, customerId: String(r.customerId ?? '').trim(), id: `${stamp}-${i}` });
+    });
+    setContactList((prev) => [...created, ...prev]);
+    return { added: created.length, skipped };
   };
   const deleteContact = (id) => {
     if (!window.confirm('ลบรายชื่อนี้ใช่หรือไม่?')) return;
@@ -399,8 +424,17 @@ function App() {
   ]);
 
   const saveProduct = (rec) => {
-    if (rec.id) setProducts(products.map((p) => (p.id === rec.id ? rec : p)));
-    else setProducts([{ ...rec, id: String(Date.now()) }, ...products]);
+    setProducts((prev) => {
+      if (rec.id) return prev.map((p) => (p.id === rec.id ? rec : p));
+      return [{ ...rec, id: String(Date.now()) }, ...prev];
+    });
+  };
+  // Bulk import: one state update with unique ids, so rows are not treated as edits
+  const importProducts = (recs) => {
+    const stamp = Date.now();
+    const created = recs.map((r, i) => ({ ...r, id: `${stamp}-${i}` }));
+    setProducts((prev) => [...created, ...prev]);
+    return created.length;
   };
   const [detailProductId, setDetailProductId] = useState(null);
 
@@ -1086,6 +1120,48 @@ function App() {
     });
   };
 
+  // Shopee import: each edited order becomes a confirmed Sales Order with its own SO number.
+  const importShopeeOrders = (orders) => {
+    const list = [...salesOrders];
+    const created = orders.map((o, i) => {
+      const items = o.items.map((it) => {
+        const qty = Number(it.qty) || 0;
+        const unitPrice = Number(it.unitPrice) || 0;
+        return { productId: '', productName: it.productName, productCode: it.productCode || '', unit: '', description: '', qty, unitPrice, amount: qty * unitPrice };
+      });
+      const vatType = o.pricesIncludeVat === false ? 'exclusive' : 'inclusive';
+      const { subtotal, discount, vat, total } = computeTotals(items, 'amount', 0, 0, true, vatType);
+      const so = {
+        id: Date.now() + i,
+        no: nextDocNo(docPrefix(company, 'salesOrder'), list, docStartNumber(company, 'salesOrder')),
+        quotationNo: '',
+        sodate: o.sodate,
+        expectedDate: '',
+        customerId: '',
+        customerName: o.customerName || '',
+        customerTaxId: '',
+        customerAddress: o.customerAddress || '',
+        salespersonId: '',
+        salespersonName: '',
+        useVat: true,
+        vatType,
+        discountType: 'amount',
+        projectName: '',
+        referenceDoc: o.shopeeOrderNo,
+        paymentTerms: o.channel === '365' ? '365' : 'Shopee',
+        note: o.note || [`Shopee ${o.shopeeOrderNo}`, o.customerPhone ? `โทร ${o.customerPhone}` : ''].filter(Boolean).join(' · '),
+        items,
+        subtotal, discount, vat, total,
+        status: 'confirmed',
+        source: o.channel === '365' ? '365' : 'shopee',
+      };
+      list.push(so);
+      return so;
+    });
+    setSalesOrders([...created, ...salesOrders]);
+    return created.length;
+  };
+
   const deleteSalesOrder = (id) => {
     if (!window.confirm('ลบใบสั่งขายนี้ใช่หรือไม่?')) return;
     const so = salesOrders.find((s) => s.id === id);
@@ -1480,6 +1556,7 @@ function App() {
         return (
           <SalesOrdersList
             orders={salesOrders}
+            onImportShopee={importShopeeOrders}
             statusLabels={STATUS_LABELS}
             getStatusBadge={getStatusBadge}
             formatDateTH={formatDateTH}
@@ -1939,10 +2016,12 @@ function App() {
             superuserName={currentUser?.username || ''}
             countBudgetYearRecords={countBudgetYearRecords}
             onResetBudgetYear={resetBudgetYearData}
+            isTenantAdmin={currentUser?.role === 'admin' && !!currentUser?.tenantId}
+            currentUsername={currentUser?.username || ''}
           />
         );
       case 'contacts':
-        return <Contacts contacts={contactList} onSave={saveContact} onDelete={deleteContact} />;
+        return <Contacts contacts={contactList} onSave={saveContact} onImport={importContacts} onDelete={deleteContact} />;
       case 'products':
       case 'product_settings':
         return (
@@ -1954,6 +2033,7 @@ function App() {
             categories={productCategories}
             subCategories={productSubCategories}
             onSave={saveProduct}
+            onImport={importProducts}
             onDelete={deleteProduct}
             onOpen={(p) => { setDetailProductId(p.id); setView('product_detail'); }}
             onSaveCategories={setProductCategories}
@@ -2011,7 +2091,7 @@ function App() {
           journals={postedJournals}
           onAdd={addAccount}
           onReplaceAll={setAccounts}
-          onResetDefault={() => setAccounts(STANDARD_COA.map((a) => ({ ...a, openingBalance: 0 })))}
+          onLoadTemplate={(key) => setAccounts(templateAccounts(key))}
           onDelete={(code) => setAccounts((prev) => prev.filter((a) => String(a.code) !== code))}
           onUpdate={(code, patch) => setAccounts((prev) => prev.map((a) => (String(a.code) === code ? { ...a, ...patch } : a)))}
         />;
@@ -2186,22 +2266,38 @@ function getStatusBadge(status) {
 }
 
 // ========== SALES ORDERS LIST ==========
-function SalesOrdersList({ orders, statusLabels, getStatusBadge, formatDateTH, onEdit, onPrint, onDelete, onPost, onAdd, onCreateDeliveryNote, customers, employees, products }) {
+function SalesOrdersList({ orders, statusLabels, getStatusBadge, formatDateTH, onEdit, onPrint, onDelete, onPost, onAdd, onCreateDeliveryNote, onImportShopee, customers, employees, products }) {
   const { can } = useAuth();
   const canCreateDN = can('delivery_notes', 'create');
   const canCreate = can('sales_orders', 'create');
   const canEdit = can('sales_orders', 'edit');
   const canDelete = can('sales_orders', 'delete');
+  const [showShopee, setShowShopee] = useState(false);
+  const handleShopeeSubmit = (rows) => {
+    const n = onImportShopee ? onImportShopee(rows) : 0;
+    setShowShopee(false);
+    window.alert(`นำเข้าออเดอร์ Shopee ${n} รายการเป็นใบสั่งขายแล้ว`);
+  };
   return (
     <div className="page">
       <div className="page-header">
         <div className="page-title">Sales Orders</div>
-        {canCreate && (
-          <button className="btn btn-primary" onClick={onAdd}>
-            <Plus size={18} /> Create Sales Order
-          </button>
-        )}
+        <div className="flex gap-2">
+          {canCreate && onImportShopee && (
+            <button className="btn btn-outline" onClick={() => setShowShopee(true)}>
+              <Download size={18} /> Import Shopee
+            </button>
+          )}
+          {canCreate && (
+            <button className="btn btn-primary" onClick={onAdd}>
+              <Plus size={18} /> Create Sales Order
+            </button>
+          )}
+        </div>
       </div>
+      {showShopee && (
+        <ShopeeImportModal onClose={() => setShowShopee(false)} onSubmit={handleShopeeSubmit} />
+      )}
       <div className="card">
         <table className="table">
           <thead>

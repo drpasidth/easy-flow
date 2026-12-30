@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Edit, Trash2, Wand2, Eye, Printer } from 'lucide-react';
+import { Plus, Edit, Trash2, Wand2, Eye, Printer, Upload, Download } from 'lucide-react';
 import { useAuth } from './AuthGate';
 import ProductCategories from './ProductCategories';
 import { suggestItemCode, matchesItemCodeFormat } from '../utils/itemCode';
@@ -7,12 +7,13 @@ import { printItemLabels, DEFAULT_LABEL_SIZE, LABEL_SIZE_LIMITS, BAR_SCALE_LIMIT
 import { findProductByBarcode } from '../utils/barcodeLookup';
 import usePersistentState from '../data/usePersistentState';
 import Pagination, { usePagination } from './Pagination';
+import * as XLSX from 'xlsx';
 
 const EMPTY = { code: '', barcode: '', name: '', unit: '', price: 0, cost: 0, onHand: 0, categoryCode: '', subCode: '' };
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function Products({ products, categories, subCategories, onSave, onDelete, onOpen, onSaveCategories, onSaveSubCategories, showSettingsInitially = false }) {
+export default function Products({ products, categories, subCategories, onSave, onImport, onDelete, onOpen, onSaveCategories, onSaveSubCategories, showSettingsInitially = false }) {
   const { can } = useAuth();
   const canCreate = can('products', 'create');
   const canEdit = can('products', 'edit');
@@ -27,6 +28,9 @@ export default function Products({ products, categories, subCategories, onSave, 
   const [info, setInfo] = useState('');
   const [selectedIds, setSelectedIds] = useState([]); // ids of ticked products
   const [printMsg, setPrintMsg] = useState('');
+  const [importMsg, setImportMsg] = useState('');
+  const [previewRows, setPreviewRows] = useState([]);
+  const [showPreview, setShowPreview] = useState(false);
   // Print settings are saved (SQLite, collection "printSettings") and restored next time.
   // The API stores collections as arrays, so the settings object is kept as a one-item list.
   const PRINT_DEFAULTS = { printType: 'qr', labelSize: DEFAULT_LABEL_SIZE, barScale: 100 }; // labelSize in mm (height 0 = auto), barScale in percent
@@ -163,7 +167,109 @@ export default function Products({ products, categories, subCategories, onSave, 
     close();
   };
 
+  // ---- Excel export ----
+  const handleExportExcel = () => {
+    const rows = products.map((p) => ({
+      Code: p.code,
+      Barcode: p.barcode || '',
+      Name: p.name,
+      Unit: p.unit || '',
+      'Sales price': Number(p.price || 0),
+      Cost: Number(p.cost || 0),
+      'On hand': Number(p.onHand || 0),
+      Category: p.categoryCode || '',
+      'Sub-category': p.subCode || '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Products');
+    XLSX.writeFile(wb, 'products-export.xlsx');
+    setInfo('ส่งออกรายการสินค้าเป็น Excel แล้ว');
+    setError('');
+  };
+
+  // ---- Excel import ----
+  const handleImportFile = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = new Uint8Array(ev.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+        if (rows.length < 2) {
+          setImportMsg('ไฟล์ว่างหรือไม่มีข้อมูล');
+          return;
+        }
+        const header = rows[0].map((h) => String(h).toLowerCase().trim());
+        // Expected headers (Thai/English variations) – we map by index
+        const idx = {
+          code: header.indexOf('code'),
+          barcode: header.indexOf('barcode'),
+          name: header.indexOf('name'),
+          unit: header.indexOf('unit'),
+          price: header.indexOf('sales price'),
+          cost: header.indexOf('cost'),
+          onHand: header.indexOf('on hand'),
+          category: header.indexOf('category'),
+          sub: header.indexOf('sub-category'),
+        };
+        const parsed = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.length === 0) continue;
+          const prod = {
+            code: r[idx.code] ? String(r[idx.code]).trim() : '',
+            barcode: r[idx.barcode] ? String(r[idx.barcode]).trim() : '',
+            name: r[idx.name] ? String(r[idx.name]).trim() : '',
+            unit: r[idx.unit] ? String(r[idx.unit]).trim() : '',
+            price: r[idx.price] ? Number(r[idx.price]) : 0,
+            cost: r[idx.cost] ? Number(r[idx.cost]) : 0,
+            onHand: r[idx.onHand] ? Number(r[idx.onHand]) : 0,
+            categoryCode: r[idx.category] ? String(r[idx.category]).trim() : '',
+            subCode: r[idx.sub] ? String(r[idx.sub]).trim() : '',
+          };
+          // Basic validation (same rules as handleSave without editing)
+          if (!prod.code || !prod.name) continue; // skip incomplete rows
+          parsed.push(prod);
+        }
+        setPreviewRows(parsed);
+        setShowPreview(true);
+        setImportMsg('');
+      } catch (err) {
+        console.error(err);
+        setImportMsg('อ่านไฟล์ล้มเหลว');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  // Confirm and save previewed rows
+  const handleConfirmImport = () => {
+    if (!previewRows.length) {
+      setImportMsg('\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e19\u0e33\u0e40\u0e02\u0e49\u0e32');
+      setShowPreview(false);
+      return;
+    }
+    if (onImport) {
+      onImport(previewRows);
+    } else {
+      previewRows.forEach((prod) => onSave({ ...prod, id: undefined }));
+    }
+    setImportMsg(`\u0e19\u0e33\u0e40\u0e02\u0e49\u0e32 ${previewRows.length} \u0e23\u0e32\u0e22\u0e01\u0e32\u0e23`);
+    setShowPreview(false);
+    setPreviewRows([]);
+  };
+
+
+  const handleAI = () => {
+    console.log('AI button clicked');
+  };
+
   return (
+    <>
     <div className="page">
       <div className="page-header">
         <div className="page-title">Inventory / Products (สินค้า)</div>
@@ -171,6 +277,11 @@ export default function Products({ products, categories, subCategories, onSave, 
           <button className="btn btn-outline" onClick={() => setShowCategories((v) => !v)}>
             {showCategories ? 'Hide' : 'Manage'} categories & item code
           </button>
+          <button className="btn btn-outline" onClick={handleExportExcel}><Download size={16} /> Export Excel</button>
+          <label htmlFor="importFileInput" className="btn btn-outline" style={{ margin: 0 }}>
+            <Upload size={16} /> Import Excel
+          </label>
+          <input id="importFileInput" type="file" accept=".xlsx,.xls" onChange={handleImportFile} style={{ display: 'none' }} />
           {canCreate && <button className="btn btn-primary" onClick={openNew}><Plus size={18} /> Add Product</button>}
         </div>
       </div>
@@ -380,7 +491,7 @@ export default function Products({ products, categories, subCategories, onSave, 
           <button className="btn btn-primary" onClick={handlePrint} disabled={selectedIds.length === 0}>
             <Printer size={16} /> Print selected
           </button>
-          {printMsg && <span className="text-muted">{printMsg}</span>}
+          {printMsg && <span className="text-muted">{printMsg}</span>}{importMsg && <span className="text-muted" style={{ marginLeft: 8 }}>{importMsg}</span> }
         </div>
         <table className="table">
           <thead>
@@ -432,5 +543,44 @@ export default function Products({ products, categories, subCategories, onSave, 
         <Pagination pg={pg} />
       </div>
     </div>
+    {showPreview && (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="bg-white p-4 rounded shadow-lg max-w-4xl w-full max-h-[80vh] overflow-auto">
+          <h3 className="text-lg font-bold mb-2">Preview Imported Products</h3>
+          <table className="table-auto w-full text-sm">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Unit</th>
+                <th>Price</th>
+                <th>Cost</th>
+                <th>On Hand</th>
+              </tr>
+            </thead>
+            <tbody>
+              {previewRows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.code}</td>
+                  <td>{r.name}</td>
+                  <td>{r.categoryCode}</td>
+                  <td>{r.unit}</td>
+                  <td>{r.price}</td>
+                  <td>{r.cost}</td>
+                  <td>{r.onHand}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex justify-end mt-4 gap-2">
+            <button className="btn btn-sm btn-outline" onClick={() => { setShowPreview(false); setPreviewRows([]); setImportMsg('การนำเข้าสิเรกยกเลิก'); }}>Cancel</button>
+            <button className="btn btn-sm btn-primary" onClick={handleConfirmImport}>Submit</button>
+                <button className="btn btn-sm btn-outline" onClick={handleAI}>AI</button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

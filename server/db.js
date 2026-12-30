@@ -1,15 +1,32 @@
-import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Owner database: holds the tenant list and the owner's own accounts.
-export const DB_PATH = process.env.EASYFLOW_DB || path.join(__dirname, '..', 'data', 'easyflow.db');
-// Each approved tenant has its own database file in this folder.
-export const TENANT_DB_DIR = path.join(__dirname, '..', 'data', 'tenants');
 
-// Every app data list that is stored in SQLite. Only these names are accepted by the API.
+// PostgreSQL connection string, read from DATABASE_EASYFLOW in .env, e.g.
+//   DATABASE_EASYFLOW=postgres://easyflow_user:PASSWORD@127.0.0.1:5432/easyflow
+const DATABASE_URL = process.env.DATABASE_EASYFLOW || '';
+if (!DATABASE_URL) {
+  throw new Error('DATABASE_EASYFLOW is not set. Add the PostgreSQL connection string to .env.');
+}
+// Printed in logs. The password is never shown.
+export const DB_LABEL = (() => {
+  try {
+    const u = new URL(DATABASE_URL);
+    return `postgres://${u.username}@${u.host}${u.pathname}`;
+  } catch {
+    return 'postgres (unparsed DATABASE_EASYFLOW)';
+  }
+})();
+
+export const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 10 });
+
+// Folder for JSON backups taken before a reset (replaces the old SQLite file copies).
+export const BACKUP_DIR = path.join(__dirname, '..', 'data', 'backups');
+
+// Every app data list. Only these names are accepted by the API.
 export const COLLECTIONS = [
   'salesOrders',
   'contacts',
@@ -48,94 +65,115 @@ export const COLLECTIONS = [
   'supportMessages',
 ];
 
+// Each row belongs to a scope: '' is the owner database, and each tenant id is its own scope.
+// This keeps tenant data separate, the same way the old per-tenant SQLite files did.
+// `data` is stored as json (not jsonb) so the text is kept exactly as saved.
 const SCHEMA = `
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
-
-  -- Marks a collection as existing (so an empty list is kept and not re-seeded).
   CREATE TABLE IF NOT EXISTS collections (
-    name       TEXT PRIMARY KEY,
-    saved_at   TEXT NOT NULL
+    scope    TEXT NOT NULL,
+    name     TEXT NOT NULL,
+    saved_at TEXT NOT NULL,
+    PRIMARY KEY (scope, name)
   );
-
-  -- One row per record. data holds the record as JSON.
   CREATE TABLE IF NOT EXISTS records (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    collection  TEXT    NOT NULL,
-    position    INTEGER NOT NULL,
-    data        TEXT    NOT NULL,
-    FOREIGN KEY (collection) REFERENCES collections(name) ON DELETE CASCADE
+    id         BIGSERIAL PRIMARY KEY,
+    scope      TEXT    NOT NULL,
+    collection TEXT    NOT NULL,
+    position   INTEGER NOT NULL,
+    data       JSON    NOT NULL,
+    FOREIGN KEY (scope, collection) REFERENCES collections (scope, name) ON DELETE CASCADE
   );
-  CREATE INDEX IF NOT EXISTS idx_records_collection ON records(collection, position);
+  CREATE INDEX IF NOT EXISTS idx_records_collection ON records (scope, collection, position);
 `;
 
-// Opens (and creates, if missing) a database file and returns its load/save functions.
-export function openStore(file) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec(SCHEMA);
+// Creates the tables on first use. Every read and write waits for this.
+export const ready = pool.query(SCHEMA);
+ready.catch((err) => console.error('PostgreSQL schema setup failed:', err.message));
 
-  const selectExists = db.prepare('SELECT name FROM collections WHERE name = ?');
-  const selectRecords = db.prepare('SELECT data FROM records WHERE collection = ? ORDER BY position ASC, id ASC');
-  const deleteRecords = db.prepare('DELETE FROM records WHERE collection = ?');
-  const insertRecord = db.prepare('INSERT INTO records (collection, position, data) VALUES (?, ?, ?)');
-  const upsertCollection = db.prepare(`
-    INSERT INTO collections (name, saved_at) VALUES (?, ?)
-    ON CONFLICT(name) DO UPDATE SET saved_at = excluded.saved_at
-  `);
-
+export function makeStore(scope) {
   return {
-    db,
-    load(name) {
-      if (!selectExists.get(name)) return { exists: false, data: [] };
-      const rows = selectRecords.all(name);
-      return { exists: true, data: rows.map((r) => JSON.parse(r.data)) };
+    scope,
+    async load(name) {
+      await ready;
+      const exists = await pool.query('SELECT 1 FROM collections WHERE scope = $1 AND name = $2', [scope, name]);
+      if (exists.rowCount === 0) return { exists: false, data: [] };
+      const { rows } = await pool.query(
+        'SELECT data FROM records WHERE scope = $1 AND collection = $2 ORDER BY position ASC, id ASC',
+        [scope, name],
+      );
+      return { exists: true, data: rows.map((r) => r.data) };
     },
     // Replaces the whole collection with the given array, in one transaction.
-    save(name, items) {
+    async save(name, items) {
+      await ready;
       const now = new Date().toISOString();
-      db.exec('BEGIN IMMEDIATE');
+      const client = await pool.connect();
       try {
-        upsertCollection.run(name, now);
-        deleteRecords.run(name);
-        items.forEach((item, position) => insertRecord.run(name, position, JSON.stringify(item)));
-        db.exec('COMMIT');
+        await client.query('BEGIN');
+        await client.query(
+          `INSERT INTO collections (scope, name, saved_at) VALUES ($1, $2, $3)
+           ON CONFLICT (scope, name) DO UPDATE SET saved_at = EXCLUDED.saved_at`,
+          [scope, name, now],
+        );
+        await client.query('DELETE FROM records WHERE scope = $1 AND collection = $2', [scope, name]);
+        if (items.length) {
+          await client.query(
+            `INSERT INTO records (scope, collection, position, data)
+             SELECT $1::text, $2::text, t.pos, t.data::json
+             FROM unnest($3::int[], $4::text[]) AS t(pos, data)`,
+            [scope, name, items.map((_, i) => i), items.map((item) => JSON.stringify(item))],
+          );
+        }
+        await client.query('COMMIT');
       } catch (err) {
-        db.exec('ROLLBACK');
+        await client.query('ROLLBACK').catch(() => {});
         throw err;
+      } finally {
+        client.release();
       }
       return { saved: items.length, savedAt: now };
     },
   };
 }
 
-const owner = openStore(DB_PATH);
-export const db = owner.db;
-export const loadCollection = (name) => owner.load(name);
-export const saveCollection = (name, items) => owner.save(name, items);
+const ownerStore = makeStore('');
+export const loadCollection = (name) => ownerStore.load(name);
+export const saveCollection = (name, items) => ownerStore.save(name, items);
 
-// Tenant ids look like "t-1797117679493-sz80na". Anything else is refused so it cannot form a path.
-export function tenantDbPath(tenantId) {
+// Tenant ids look like "t-1797117679493-sz80na". Anything else is refused so it cannot be used as a scope.
+export function assertTenantId(tenantId) {
   if (!/^t-[A-Za-z0-9-]+$/.test(String(tenantId || ''))) throw Object.assign(new Error('Invalid tenant id'), { status: 400 });
-  return path.join(TENANT_DB_DIR, `${tenantId}.db`);
+  return tenantId;
 }
 
-const tenantStores = new Map();
-// Returns the store for a tenant. The first call creates a fresh database file for that tenant.
 export function tenantStore(tenantId) {
-  const file = tenantDbPath(tenantId);
-  if (!tenantStores.has(file)) tenantStores.set(file, openStore(file));
-  return tenantStores.get(file);
+  return makeStore(assertTenantId(tenantId));
 }
 
-export function tenantDbExists(tenantId) {
-  return fs.existsSync(tenantDbPath(tenantId));
+export async function tenantDbExists(tenantId) {
+  await ready;
+  const { rowCount } = await pool.query('SELECT 1 FROM collections WHERE scope = $1 LIMIT 1', [assertTenantId(tenantId)]);
+  return rowCount > 0;
 }
 
-// All tenant database ids that exist on disk.
-export function listTenantDbIds() {
-  if (!fs.existsSync(TENANT_DB_DIR)) return [];
-  return fs.readdirSync(TENANT_DB_DIR)
-    .filter((f) => f.endsWith('.db'))
-    .map((f) => f.slice(0, -3));
+// All tenant ids that have data in the database.
+export async function listTenantDbIds() {
+  await ready;
+  const { rows } = await pool.query("SELECT DISTINCT scope FROM collections WHERE scope <> '' ORDER BY scope");
+  return rows.map((r) => r.scope);
+}
+
+// Writes all collections of one scope ('' = owner) to a JSON file in data/backups before a reset.
+// Returns the file name.
+export async function backupScope(scope, label) {
+  await ready;
+  const store = makeStore(scope);
+  const { rows: names } = await pool.query('SELECT name FROM collections WHERE scope = $1 ORDER BY name', [scope]);
+  const collections = {};
+  for (const { name } of names) collections[name] = await store.load(name);
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const file = `${label}-backup-${stamp}.json`;
+  fs.writeFileSync(path.join(BACKUP_DIR, file), JSON.stringify({ scope, exportedAt: new Date().toISOString(), collections }, null, 2));
+  return file;
 }

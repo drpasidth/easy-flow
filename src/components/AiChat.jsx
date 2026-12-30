@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
 
+// Today's date in the user's local time (YYYY-MM-DD). Avoids the UTC off-by-one from toISOString().
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // Floating AI button at the bottom-left. Questions go to the n8n AI Chat webhook (via /api/ai-chat).
@@ -41,7 +47,7 @@ export default function AiChat({ accounts = [], onCreateJournal }) {
       if (data.journalDraft) {
         const d = data.journalDraft;
         setDraft({
-          date: d.date || new Date().toISOString().slice(0, 10),
+          date: d.date || localToday(),
           description: d.description || '',
           lines: d.lines.map((l) => ({ ...l, code: String(l.code), name: nameOf(l.code) })),
         });

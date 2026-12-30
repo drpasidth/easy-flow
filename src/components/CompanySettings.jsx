@@ -5,6 +5,7 @@ import { DOC_PREFIX_TYPES, PREFIX_PATTERN, DOC_START_MAX, docPrefix, parseDocSta
 import { setSuperuserCreds } from '../utils/superuserAuth';
 import { PREPRINT_FIELD_GROUPS, PREPRINT_FIELDS, PREPRINT_LAYOUT, getLayoutValue } from '../utils/preprintInvoiceLayout';
 import { normalizeProductUnits, MAX_PRODUCT_UNITS, MAX_PRODUCT_UNIT_LENGTH } from '../utils/productUnits';
+import StartNewBusiness from './StartNewBusiness';
 
 // Email parameters: only the superuser can change these (the server enforces it too).
 const EMAIL_FIELDS = ['senderName', 'senderEmail', 'replyTo', 'ccEmail', 'smtpHost', 'smtpPort', 'smtpSecurity', 'smtpUser', 'smtpPassword'];
@@ -57,7 +58,7 @@ function activeBudgetOf(form) {
   return list.find((b) => b.key === form.activeBudgetYear) || list[0];
 }
 
-export default function CompanySettings({ company, defaultCompany, onSave, isSuperuser = false, superuserName = '', countBudgetYearRecords, onResetBudgetYear }) {
+export default function CompanySettings({ company, defaultCompany, onSave, isSuperuser = false, superuserName = '', countBudgetYearRecords, onResetBudgetYear, isTenantAdmin = false, currentUsername = '' }) {
   const [form, setForm] = useState(company);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -637,6 +638,8 @@ export default function CompanySettings({ company, defaultCompany, onSave, isSup
           </tbody>
         </table>
       </div>
+
+      {isTenantAdmin && <StartNewBusiness username={currentUsername} />}
 
       <div className="card" style={{ marginTop: '1rem' }}>
         <div className="card-title" style={{ marginBottom: '1rem' }}>Document Settings</div>

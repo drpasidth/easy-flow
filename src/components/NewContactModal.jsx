@@ -6,7 +6,7 @@ export const CONTACT_TYPE_OPTIONS = [
   ['both', 'ลูกค้า/ผู้ขาย (Both)'],
 ];
 
-const blankContact = (type) => ({ type, name: '', contactPerson: '', taxId: '', address: '', phone: '', email: '' });
+const blankContact = (type) => ({ type, customerId: '', code: '', branch: '', remark: '', name: '', contactPerson: '', taxId: '', address: '', district: '', province: '', zip: '', region: '', salesPerson: '', phone: '', email: '' });
 
 // Modal to create a new contact from inside another form.
 // onSave receives the new contact record; the parent saves it and selects it.

@@ -2,13 +2,17 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { buildDefaultChart } from './defaultChart.js';
-import { COLLECTIONS, DB_PATH, loadCollection, saveCollection, tenantStore, tenantDbExists, tenantDbPath, listTenantDbIds } from './db.js';
+import { COLLECTIONS, DB_LABEL, ready, loadCollection, saveCollection, tenantStore, tenantDbExists, listTenantDbIds, backupScope, assertTenantId } from './db.js';
 import { sendEmail, sendPlainEmail, readStoredPdf } from './mailer.js';
 import { requestOtp, resetPassword } from './passwordReset.js';
 import { sendToN8n, extractDraft, ocrWebhookConfig, OCR_MAX_BYTES, OCR_ALLOWED_TYPES } from './aiOcr.js';
 import { sendChat, aiChatConfig } from './aiChat.js';
 import { OCR_IMAGE_DIR } from './media.js';
+import { shopeeConfig, fetchShopeeOrders } from './shopee.js';
+import { parseShopeeLabelsPdf } from './shopeePdf.js';
+import { parseOrders365Pdf } from './orders365Pdf.js';
 
 const PORT = Number(process.env.PORT || 3003);
 const MAX_BODY = 20 * 1024 * 1024; // 20 MB
@@ -35,8 +39,8 @@ const TENANT_TRANSACTION_COLLECTIONS = [
 ];
 
 // True only for an owner account with role "superuser" and the matching password.
-function isSuperuserLogin(username, password) {
-  const owner = loadCollection('users');
+async function isSuperuserLogin(username, password) {
+  const owner = await loadCollection('users');
   return owner.exists && owner.data.some((u) => u.role === 'superuser' && u.active !== false && u.username === username && u.password === password);
 }
 
@@ -79,8 +83,8 @@ const IMAGE_MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image
 
 // Creates or updates a pending tenant for a signup (trial request, membership application or slip).
 // Records are matched by company + username so one applicant is not listed twice.
-function upsertTenant(b, extra) {
-  const tenants = loadCollection('tenants').data;
+async function upsertTenant(b, extra) {
+  const tenants = (await loadCollection('tenants')).data;
   const company = String(b.company || '').trim();
   const username = String(b.username || '').trim();
   const found = tenants.find((t) => t.company === company && t.username === username);
@@ -111,7 +115,7 @@ function upsertTenant(b, extra) {
     };
     tenants.push(rec);
   }
-  saveCollection('tenants', tenants);
+  await saveCollection('tenants', tenants);
   return rec;
 }
 
@@ -145,8 +149,8 @@ function checkLegalAcceptance(b) {
 
 // Append-only log (collection "legalAcceptances"). Each entry carries the hash of the previous one,
 // so editing or deleting an earlier entry breaks the chain and can be detected.
-function recordLegalAcceptance(req, b, signupType, tenant) {
-  const log = loadCollection('legalAcceptances').data;
+async function recordLegalAcceptance(req, b, signupType, tenant) {
+  const log = (await loadCollection('legalAcceptances')).data;
   const prevHash = log.length ? log[log.length - 1].hash : 'GENESIS';
   const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const entry = {
@@ -164,7 +168,7 @@ function recordLegalAcceptance(req, b, signupType, tenant) {
     prevHash,
   };
   entry.hash = crypto.createHash('sha256').update(JSON.stringify(entry)).digest('hex');
-  saveCollection('legalAcceptances', [...log, entry]);
+  await saveCollection('legalAcceptances', [...log, entry]);
   return entry;
 }
 
@@ -172,24 +176,25 @@ function recordLegalAcceptance(req, b, signupType, tenant) {
 const FALLBACK_OWNER = { id: 1, username: 'admin', password: 'admin1234', displayName: 'Administrator', role: 'admin', active: true };
 
 // The tenant a data request belongs to, from the X-Tenant-Id header. null = owner database.
-function requestTenant(req) {
+async function requestTenant(req) {
   const id = String(req.headers['x-tenant-id'] || '').trim();
   if (!id) return null;
-  const tenant = loadCollection('tenants').data.find((t) => t.id === id);
+  const tenant = (await loadCollection('tenants')).data.find((t) => t.id === id);
   if (!tenant || tenant.status === 'rejected') throw Object.assign(new Error('Tenant is not active'), { status: 403 });
   return tenant;
 }
 
 // Finds a login across the owner accounts and every tenant's own user list.
-function findLogin(username, password) {
-  const owner = loadCollection('users');
+async function findLogin(username, password) {
+  const owner = await loadCollection('users');
   const ownerUsers = owner.exists ? owner.data : [FALLBACK_OWNER];
   const hit = ownerUsers.find((u) => u.username === username && u.password === password);
   if (hit) return hit;
-  for (const tenantId of listTenantDbIds()) {
-    const tenant = loadCollection('tenants').data.find((t) => t.id === tenantId);
+  const tenants = (await loadCollection('tenants')).data;
+  for (const tenantId of await listTenantDbIds()) {
+    const tenant = tenants.find((t) => t.id === tenantId);
     if (!tenant || tenant.status !== 'approved') continue; // only approved tenants can log in
-    const users = tenantStore(tenantId).load('users').data;
+    const users = (await tenantStore(tenantId).load('users')).data;
     const found = users.find((u) => u.username === username && u.password === password);
     if (found) return { ...found, tenantId };
   }
@@ -197,10 +202,14 @@ function findLogin(username, password) {
 }
 
 // Username must be unique across the owner accounts and all tenants, since login is by username only.
-function usernameTaken(username) {
-  const owner = loadCollection('users');
+async function usernameTaken(username) {
+  const owner = await loadCollection('users');
   if (owner.exists && owner.data.some((u) => u.username === username)) return true;
-  return listTenantDbIds().some((tenantId) => tenantStore(tenantId).load('users').data.some((u) => u.username === username));
+  for (const tenantId of await listTenantDbIds()) {
+    const users = (await tenantStore(tenantId).load('users')).data;
+    if (users.some((u) => u.username === username)) return true;
+  }
+  return false;
 }
 
 function readBinary(req, limit) {
@@ -244,13 +253,32 @@ function readBody(req) {
   });
 }
 
+// Raw bytes of the request body (used for PDF uploads).
+function readBinaryBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(Object.assign(new Error('Request body too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const match = url.pathname.match(/^\/api\/collections\/([A-Za-z]+)$/);
 
     if (url.pathname === '/api/health' && req.method === 'GET') {
-      return send(res, 200, { ok: true, db: DB_PATH });
+      return send(res, 200, { ok: true, db: DB_LABEL });
     }
 
     const docMatch = url.pathname.match(/^\/api\/documents\/([^/]+)$/);
@@ -259,6 +287,40 @@ const server = http.createServer(async (req, res) => {
       if (!pdf) return send(res, 404, { error: 'Document not found' });
       res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${docMatch[1]}"` });
       return res.end(pdf);
+    }
+
+    // Shopee orders for the Sales Order import. Query: from=YYYY-MM-DD & to=YYYY-MM-DD.
+    if (url.pathname === '/api/shopee/orders' && req.method === 'GET') {
+      const cfg = shopeeConfig();
+      if (cfg.error) return send(res, 400, { error: cfg.error });
+      try {
+        const orders = await fetchShopeeOrders(cfg, url.searchParams.get('from') || '', url.searchParams.get('to') || '');
+        return send(res, 200, { orders });
+      } catch (err) {
+        return send(res, 502, { error: err.message || 'ดึงข้อมูล Shopee ไม่สำเร็จ' });
+      }
+    }
+
+    // Shopee shipping-label PDF (raw PDF body) -> orders for the Shopee import modal.
+    if (url.pathname === '/api/shopee/pdf' && req.method === 'POST') {
+      let buf;
+      try {
+        buf = await readBinaryBody(req);
+      } catch (err) {
+        return send(res, err.status || 400, { error: err.message });
+      }
+      if (buf.length < 5 || buf.toString('latin1', 0, 5) !== '%PDF-') {
+        return send(res, 400, { error: 'ไฟล์ไม่ใช่ PDF' });
+      }
+      try {
+        // 365 order PDFs first; if none are found, read the Shopee shipping-label format.
+        const parsed365 = await parseOrders365Pdf(buf);
+        if (parsed365.orders.length > 0) return send(res, 200, parsed365);
+        const { orders, skippedPages } = await parseShopeeLabelsPdf(buf);
+        return send(res, 200, { orders, skippedPages });
+      } catch (err) {
+        return send(res, 422, { error: `อ่าน PDF ไม่สำเร็จ: ${err.message}` });
+      }
     }
 
     if (url.pathname === '/api/ai-chat/status' && req.method === 'GET') {
@@ -271,7 +333,7 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse((await readBody(req)) || '{}');
       const message = String(body.message || '').trim();
       if (!message) return send(res, 400, { error: 'กรุณาพิมพ์คำถามก่อนส่ง' });
-      const tenant = requestTenant(req); // null for the owner
+      const tenant = await requestTenant(req); // null for the owner
       const result = await sendChat({
         message,
         page: body.page,
@@ -299,7 +361,7 @@ const server = http.createServer(async (req, res) => {
       const buffer = await readBinary(req, OCR_MAX_BYTES);
       if (buffer.length === 0) return send(res, 400, { error: 'ไฟล์ว่างเปล่า' });
       // The company id comes from the server-checked tenant, never from a client header.
-      const tenant = requestTenant(req); // null for the owner
+      const tenant = await requestTenant(req); // null for the owner
       const payload = await sendToN8n({
         buffer,
         filename,
@@ -391,8 +453,8 @@ const server = http.createServer(async (req, res) => {
         `Requested username: ${b.username}`,
       ];
       // Save the request as a pending tenant so the Admin Panel can approve it.
-      const tenant = upsertTenant(b, { kind: 'trial', plan: 'trial' });
-      recordLegalAcceptance(req, b, 'trial', tenant);
+      const tenant = await upsertTenant(b, { kind: 'trial', plan: 'trial' });
+      await recordLegalAcceptance(req, b, 'trial', tenant);
 
       await sendEmail({
         to: 'psevolutionth@gmail.com',
@@ -411,8 +473,8 @@ const server = http.createServer(async (req, res) => {
       const notAccepted = checkLegalAcceptance(b);
       if (notAccepted) return send(res, 400, { error: notAccepted });
       const plan = b.plan === 'biennial' ? 'biennial' : 'yearly';
-      const tenant = upsertTenant(b, { kind: 'membership', plan });
-      recordLegalAcceptance(req, b, 'membership', tenant);
+      const tenant = await upsertTenant(b, { kind: 'membership', plan });
+      await recordLegalAcceptance(req, b, 'membership', tenant);
       await sendEmail({
         to: 'psevolutionth@gmail.com',
         subject: `Easy Flow membership application (pay immediately): ${String(b.company).trim()}`,
@@ -445,7 +507,7 @@ const server = http.createServer(async (req, res) => {
       if (content.length > 5 * 1024 * 1024) return send(res, 413, { error: 'ไฟล์ใหญ่เกิน 5 MB' });
       const company = String(b.company || '').trim() || 'unknown';
       if (b.company && b.username) {
-        upsertTenant(b, { kind: 'membership', plan: b.plan === 'biennial' ? 'biennial' : 'yearly', paymentSlipAt: new Date().toISOString() });
+        await upsertTenant(b, { kind: 'membership', plan: b.plan === 'biennial' ? 'biennial' : 'yearly', paymentSlipAt: new Date().toISOString() });
       }
       const plan = b.plan === 'biennial' ? '9,000 THB / 2 years' : '4,788 THB / 1 year';
       const safeName = `transfer-slip-${company.replace(/[^A-Za-z0-9ก-๙]+/g, '_').slice(0, 40)}.${ALLOWED[b.mimeType]}`;
@@ -474,7 +536,7 @@ const server = http.createServer(async (req, res) => {
     // Checks the superuser's username and password (used before email settings are changed).
     if (url.pathname === '/api/superuser/verify' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)) || '{}');
-      if (!isSuperuserLogin(String(b.username || '').trim(), String(b.password || ''))) {
+      if (!(await isSuperuserLogin(String(b.username || '').trim(), String(b.password || '')))) {
         return send(res, 403, { error: 'Superuser username or password is incorrect.' });
       }
       return send(res, 200, { ok: true });
@@ -510,7 +572,7 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         item.emailError = String(err.message || err).slice(0, 300);
       }
-      saveCollection('supportMessages', [...loadCollection('supportMessages').data, item]);
+      await saveCollection('supportMessages', [...(await loadCollection('supportMessages')).data, item]);
       return send(res, 200, { ok: true, id: item.id, emailed: item.emailed, emailError: item.emailError });
     }
 
@@ -521,13 +583,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/auth/forgot/reset' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)) || '{}');
-      return send(res, 200, resetPassword(b));
+      return send(res, 200, await resetPassword(b));
     }
 
     // Login: checks the owner accounts first, then each approved tenant's users.
     if (url.pathname === '/api/auth/login' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)) || '{}');
-      const found = findLogin(String(b.username || '').trim(), String(b.password || ''));
+      const found = await findLogin(String(b.username || '').trim(), String(b.password || ''));
       if (!found) return send(res, 401, { error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' });
       const { password, ...user } = found;
       return send(res, 200, { user });
@@ -539,41 +601,63 @@ const server = http.createServer(async (req, res) => {
     const tenantReset = url.pathname.match(/^\/api\/tenants\/([^/]+)\/reset$/);
     if (tenantReset && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)) || '{}');
-      if (!isSuperuserLogin(String(b.username || '').trim(), String(b.password || ''))) {
+      if (!(await isSuperuserLogin(String(b.username || '').trim(), String(b.password || '')))) {
         return send(res, 403, { error: 'Only the superuser can reset a tenant. Check the username and password.' });
       }
       const tenantId = decodeURIComponent(tenantReset[1]);
-      const tenant = loadCollection('tenants').data.find((t) => t.id === tenantId);
+      const tenant = (await loadCollection('tenants')).data.find((t) => t.id === tenantId);
       if (!tenant) return send(res, 404, { error: 'Tenant not found' });
-      if (!tenantDbExists(tenantId)) return send(res, 404, { error: 'This tenant has no database yet' });
+      if (!(await tenantDbExists(tenantId))) return send(res, 404, { error: 'This tenant has no database yet' });
       const store = tenantStore(tenantId);
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const backupPath = tenantDbPath(tenantId).replace(/\.db$/i, `-backup-${stamp}.db`);
-      store.db.exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}'`);
+      const backupFile = await backupScope(tenantId, tenantId);
       const chart = buildDefaultChart().map((a) => ({ ...a, openingBalance: 0 }));
-      store.save('accounts', chart);
-      for (const name of TENANT_TRANSACTION_COLLECTIONS) store.save(name, []);
-      console.log(`Tenant ${tenantId} (${tenant.company}) reset by superuser ${String(b.username).trim()}. Backup: ${backupPath}`);
+      await store.save('accounts', chart);
+      for (const name of TENANT_TRANSACTION_COLLECTIONS) await store.save(name, []);
+      console.log(`Tenant ${tenantId} (${tenant.company}) reset by superuser ${String(b.username).trim()}. Backup: data/backups/${backupFile}`);
       return send(res, 200, {
         ok: true,
-        backup: path.basename(backupPath),
+        backup: backupFile,
         accounts: chart.length,
         cleared: TENANT_TRANSACTION_COLLECTIONS,
       });
+    }
+
+    // Start a new business (tenant admin only). Body: { username, password } of the signed-in admin.
+    // Backs up the company database, sets the chart to the default (opening balances 0) and clears
+    // all other data. Kept: the company's users (so logins still work) and company settings.
+    if (url.pathname === '/api/tenant/reset' && req.method === 'POST') {
+      const tenant = await requestTenant(req);
+      if (!tenant) return send(res, 403, { error: 'Start new business is only available inside a company.' });
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const store = tenantStore(tenant.id);
+      const users = (await store.load('users')).data;
+      const admin = users.find((u) => u.username === String(b.username || '').trim()
+        && u.password === String(b.password || '') && u.active !== false);
+      if (!admin || admin.role !== 'admin') {
+        return send(res, 403, { error: 'Only an admin of this company can start a new business. Check the password.' });
+      }
+      const backupFile = await backupScope(tenant.id, tenant.id);
+      const chart = buildDefaultChart().map((a) => ({ ...a, openingBalance: 0 }));
+      await store.save('accounts', chart);
+      const KEEP = new Set(['accounts', 'users', 'companySettings', 'tenants', 'legalAcceptances', 'sessionSettings', 'supportMessages']);
+      const cleared = COLLECTIONS.filter((name) => !KEEP.has(name));
+      for (const name of cleared) await store.save(name, []);
+      console.log(`Tenant ${tenant.id} (${tenant.company}) started a new business by admin ${admin.username}. Backup: data/backups/${backupFile}`);
+      return send(res, 200, { ok: true, backup: backupFile, accounts: chart.length, cleared });
     }
 
     // Creates the tenant's own database (fresh, empty) and its first admin user. Body: { user: { username, password, displayName } }.
     const provision = url.pathname.match(/^\/api\/tenants\/([^/]+)\/provision$/);
     if (provision && req.method === 'POST') {
       const tenantId = decodeURIComponent(provision[1]);
-      const tenant = loadCollection('tenants').data.find((t) => t.id === tenantId);
+      const tenant = (await loadCollection('tenants')).data.find((t) => t.id === tenantId);
       if (!tenant) return send(res, 404, { error: 'Tenant not found' });
       const b = JSON.parse((await readBody(req)) || '{}');
-      const store = tenantStore(tenantId); // creates the database file if it does not exist yet
+      const store = tenantStore(tenantId);
       // Company Settings start from the tenant's own registration details (empty fields stay empty,
       // so the owner's default company details do not leak into the tenant's documents).
-      if (!store.load('companySettings').exists) {
-        store.save('companySettings', [{
+      if (!(await store.load('companySettings')).exists) {
+        await store.save('companySettings', [{
           name_th: tenant.company || '',
           name_en: tenant.company || '',
           address_th: tenant.address || '',
@@ -583,16 +667,16 @@ const server = http.createServer(async (req, res) => {
         }]);
       }
       // New tenants start with the default chart of accounts from chart_of_accounts.csv.
-      if (!store.load('accounts').exists) store.save('accounts', buildDefaultChart());
+      if (!(await store.load('accounts')).exists) await store.save('accounts', buildDefaultChart());
       const u = b.user || {};
       if (u.username) {
         const username = String(u.username).trim();
-        const current = store.load('users').data;
+        const current = (await store.load('users')).data;
         if (current.some((x) => x.username === username)) {
           // Already set up (e.g. a retry): nothing more to do.
         } else {
-          if (usernameTaken(username)) return send(res, 409, { error: `username "${username}" is already used` });
-          store.save('users', [...current, {
+          if (await usernameTaken(username)) return send(res, 409, { error: `username "${username}" is already used` });
+          await store.save('users', [...current, {
             id: Date.now(),
             username,
             password: String(u.password || ''),
@@ -603,7 +687,7 @@ const server = http.createServer(async (req, res) => {
           }]);
         }
       }
-      return send(res, 200, { ok: true, database: path.basename(tenantDbPath(tenantId)) });
+      return send(res, 200, { ok: true, database: `scope:${assertTenantId(tenantId)}` });
     }
 
     if (!match) return send(res, 404, { error: 'Not found' });
@@ -615,10 +699,10 @@ const server = http.createServer(async (req, res) => {
 
     // Tenants: data goes to the tenant's own database. The tenant list stays with the owner,
     // so a tenant can only read its own record.
-    const tenant = requestTenant(req);
+    const tenant = await requestTenant(req);
     if (tenant && name === 'tenants') {
       if (req.method !== 'GET') return send(res, 403, { error: 'Not allowed for tenants' });
-      const own = loadCollection('tenants').data.filter((t) => t.id === tenant.id);
+      const own = (await loadCollection('tenants')).data.filter((t) => t.id === tenant.id);
       return send(res, 200, { exists: true, data: own });
     }
     // Session timeout is one setting for the whole system, so it always lives in the owner database.
@@ -629,7 +713,7 @@ const server = http.createServer(async (req, res) => {
     const isScalar = SCALAR_COLLECTIONS.includes(name);
 
     if (req.method === 'GET') {
-      const result = store.load(name);
+      const result = await store.load(name);
       if (name === 'companySettings') result.data = result.data.map(withoutSmtpPassword);
       if (isScalar && result.exists) {
         if (result.data.length === 0) return send(res, 200, { exists: false, data: null });
@@ -642,13 +726,13 @@ const server = http.createServer(async (req, res) => {
       const text = await readBody(req);
       if (isScalar) {
         const value = JSON.parse(text || 'null');
-        return send(res, 200, store.save(name, [value]));
+        return send(res, 200, await store.save(name, [value]));
       }
       const items = JSON.parse(text || '[]');
       if (!Array.isArray(items)) return send(res, 400, { error: 'Body must be a JSON array' });
       if (name === 'companySettings') {
         if (items.length !== 1) return send(res, 400, { error: 'Company settings must be a single record' });
-        const cur = store.load(name).data[0] || {};
+        const cur = (await store.load(name)).data[0] || {};
         const next = { ...items[0] };
         const changed = emailFieldsChanged(next, cur);
         // Email parameters: only the superuser (username + password sent in headers) may change them.
@@ -656,15 +740,15 @@ const server = http.createServer(async (req, res) => {
         // a save with wrong credentials is refused.
         const suName = String(req.headers['x-superuser-username'] || '').trim();
         const suPass = String(req.headers['x-superuser-password'] || '');
-        const superOk = changed && isSuperuserLogin(suName, suPass);
+        const superOk = changed && (await isSuperuserLogin(suName, suPass));
         if (changed && !superOk && suName) return send(res, 403, { error: 'Superuser username or password is incorrect.' });
         for (const k of EMAIL_KEYS) {
           if (!superOk || next[k] === undefined || (k === 'smtpPassword' && next[k] === '')) next[k] = cur[k];
         }
         delete next.smtpPasswordSet;
-        return send(res, 200, store.save(name, [next]));
+        return send(res, 200, await store.save(name, [next]));
       }
-      return send(res, 200, store.save(name, items));
+      return send(res, 200, await store.save(name, items));
     }
 
     return send(res, 405, { error: 'Method not allowed' });
@@ -683,7 +767,22 @@ server.on('error', (err) => {
   throw err;
 });
 
-server.listen(PORT, () => {
-  console.log(`EasyFlow API listening on http://localhost:${PORT}`);
-  console.log(`SQLite database: ${DB_PATH}`);
+// Stop here with a clear message if PostgreSQL is not reachable or DATABASE_EASYFLOW is wrong.
+try {
+  await ready;
+} catch (err) {
+  console.error(`Cannot connect to PostgreSQL (${DB_LABEL}): ${err.message}`);
+  process.exit(1);
+}
+
+// Optional IP to listen on: `npm run server -- 192.168.1.10`. Without it the server listens on all interfaces.
+const HOST = process.argv[2] || '';
+if (HOST && !net.isIPv4(HOST)) {
+  console.error(`Invalid IP address: "${HOST}". Usage: npm run server -- <ipv4>  (e.g. npm run server -- 192.168.1.10)`);
+  process.exit(1);
+}
+
+server.listen(PORT, HOST || undefined, () => {
+  console.log(`EasyFlow API listening on http://${HOST || 'localhost'}:${PORT}`);
+  console.log(`PostgreSQL database: ${DB_LABEL}`);
 });

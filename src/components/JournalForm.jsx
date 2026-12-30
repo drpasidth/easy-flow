@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import AccountPicker from './AccountPicker.jsx';
 
 const todayIso = () => {
   const d = new Date();
@@ -135,12 +136,11 @@ export default function JournalForm({ accounts, onSave, onCancel, virtualEnabled
             {lines.map((l, i) => (
               <tr key={i}>
                 <td>
-                  <select value={l.code} onChange={(e) => updateLine(i, 'code', e.target.value)} style={{ width: '100%' }}>
-                    <option value="">— เลือกบัญชี —</option>
-                    {postable.map((a) => (
-                      <option key={a.code} value={a.code}>{a.code} · {a.nameTh}</option>
-                    ))}
-                  </select>
+                  <AccountPicker
+                    accounts={postable}
+                    value={l.code}
+                    onChange={(code) => updateLine(i, 'code', code)}
+                  />
                 </td>
                 <td>
                   <input

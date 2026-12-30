@@ -23,8 +23,8 @@ const maskEmail = (email) => email.replace(/^(.{1,2}).*(@.*)$/, (_, head, domain
 
 // Finds the account for a username: the owner accounts first, then users of approved tenants.
 // `email` is the address on file. A tenant user without its own email uses the tenant's registration email.
-function locateAccount(username) {
-  const owner = loadCollection('users').data;
+async function locateAccount(username) {
+  const owner = (await loadCollection('users')).data;
   const ownerIndex = owner.findIndex((u) => u.username === username);
   if (ownerIndex >= 0) {
     return {
@@ -34,11 +34,12 @@ function locateAccount(username) {
       save: (list) => saveCollection('users', list),
     };
   }
-  for (const tenantId of listTenantDbIds()) {
-    const tenant = loadCollection('tenants').data.find((t) => t.id === tenantId);
+  const tenants = (await loadCollection('tenants')).data;
+  for (const tenantId of await listTenantDbIds()) {
+    const tenant = tenants.find((t) => t.id === tenantId);
     if (!tenant || tenant.status !== 'approved') continue;
     const store = tenantStore(tenantId);
-    const users = store.load('users').data;
+    const users = (await store.load('users')).data;
     const index = users.findIndex((u) => u.username === username);
     if (index >= 0) {
       const own = norm(users[index].email);
@@ -61,7 +62,7 @@ export async function requestOtp(body) {
   if (!username || !email) throw httpError('กรุณากรอกชื่อผู้ใช้และอีเมล', 400);
   if (!EMAIL_RE.test(email)) throw httpError('รูปแบบอีเมลไม่ถูกต้อง', 400);
 
-  const account = locateAccount(username);
+  const account = await locateAccount(username);
   const user = account && account.users[account.index];
   if (!account || !user.password) {
     throw httpError('ไม่พบชื่อผู้ใช้นี้ในระบบ', 404);
@@ -95,7 +96,7 @@ export async function requestOtp(body) {
 }
 
 // Step 2. Checks the OTP and saves the new password.
-export function resetPassword(body) {
+export async function resetPassword(body) {
   const username = norm(body.username);
   const otp = norm(body.otp);
   const newPassword = String(body.newPassword || '');
@@ -120,10 +121,10 @@ export function resetPassword(body) {
     throw httpError(left > 0 ? `OTP ไม่ถูกต้อง (เหลือ ${left} ครั้ง)` : 'OTP ไม่ถูกต้อง กรุณาขอรหัสใหม่', 400);
   }
 
-  const account = locateAccount(username);
+  const account = await locateAccount(username);
   if (!account) throw httpError('ไม่พบชื่อผู้ใช้นี้ในระบบ', 404);
   account.users[account.index] = { ...account.users[account.index], password: newPassword };
-  account.save(account.users);
+  await account.save(account.users);
   pending.delete(username);
   console.log(`Password reset for user ${username} via email OTP.`);
   return { ok: true };

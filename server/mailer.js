@@ -17,8 +17,8 @@ export function readStoredPdf(name) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Reads the SMTP settings saved in Company Settings (collection "companySettings").
-export function getCompanyEmailSettings() {
-  const { data } = loadCollection('companySettings');
+export async function getCompanyEmailSettings() {
+  const { data } = await loadCollection('companySettings');
   return data[0] || {};
 }
 
@@ -43,7 +43,7 @@ function httpError(message, status) {
 // Sends a plain email with arbitrary attachments using the Company Settings SMTP.
 // attachments: [{ filename, content: Buffer, contentType }]
 export async function sendPlainEmail({ to, subject, message, attachments = [] }) {
-  const s = getCompanyEmailSettings();
+  const s = await getCompanyEmailSettings();
   const from = String(s.senderEmail || s.smtpUser || '').trim();
   if (!EMAIL_RE.test(from)) throw httpError('ยังไม่ได้ตั้ง Sender Email ใน Company Settings', 400);
   const transport = buildTransport(s);
@@ -60,7 +60,7 @@ export async function sendPlainEmail({ to, subject, message, attachments = [] })
 // payload: { to, from, subject, message, pdfBase64, filename }
 // The PDF is generated in the browser from the Purchase Order print page and sent as base64.
 export async function sendEmail(payload) {
-  const s = getCompanyEmailSettings();
+  const s = await getCompanyEmailSettings();
   const to = String(payload.to || '').trim();
   if (!EMAIL_RE.test(to)) throw httpError('อีเมลผู้รับ (To) ไม่ถูกต้อง', 400);
 

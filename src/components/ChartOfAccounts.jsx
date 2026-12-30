@@ -1,11 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { Plus, Upload, RotateCcw } from 'lucide-react';
 import { ACCOUNT_TYPES, SALES_ROLE_LABELS, SALES_POSTING_RULES, isDebitNormal } from '../data/chartOfAccounts';
-import { parseAccountsCsv, mergeAccounts } from '../utils/coaImport';
+import { parseAccountsCsv, parseAccountsRows, mergeAccounts } from '../utils/coaImport';
+import { COA_TEMPLATES } from '../data/coaTemplates';
 import Pagination, { usePagination } from './Pagination';
 import * as XLSX from 'xlsx';
 
 const EMPTY_FORM = { code: '', nameTh: '', nameEn: '', type: 'asset', parentCode: '', salesRole: '' };
+// Same rule as the importer: 4 digits ("1110") or Express format ("1110-00").
+const CODE_RE = /^\d{4}(-\d{2})?$/;
 const money = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 import { useAuth } from './AuthGate';
@@ -103,11 +106,12 @@ function AccountLedgerModal({ acc, journals, balance, onClose }) {
   );
 }
 
-export default function ChartOfAccounts({ accounts, journals = [], onAdd, onReplaceAll, onResetDefault, onUpdate, onDelete }) {
+export default function ChartOfAccounts({ accounts, journals = [], onAdd, onReplaceAll, onLoadTemplate, onUpdate, onDelete }) {
   const { can, user } = useAuth();
   const isSuperuser = user?.role === 'superuser';
   const isAdmin = isSuperuser || user?.role === 'admin';
   const [ledgerAcc, setLedgerAcc] = useState(null);
+  const [templateKey, setTemplateKey] = useState(COA_TEMPLATES[0].key);
   const canCreate = can('accounts', 'create');
   const canEdit = can('accounts', 'edit');
   const [search, setSearch] = useState('');
@@ -197,7 +201,7 @@ export default function ChartOfAccounts({ accounts, journals = [], onAdd, onRepl
 
   const handleSave = () => {
     const code = form.code.trim();
-    if (!/^\d{4}$/.test(code)) return setError('รหัสบัญชีต้องเป็นตัวเลข 4 หลัก');
+    if (!CODE_RE.test(code)) return setError('รหัสบัญชีต้องเป็นตัวเลข 4 หลัก (เช่น 1110) หรือรูปแบบ Express (เช่น 1110-00)');
     if (!form.nameTh.trim()) return setError('กรุณาระบุชื่อบัญชี (ภาษาไทย)');
     if (accounts.some((acc) => acc.code === code)) return setError('รหัสบัญชีนี้มีอยู่แล้ว');
     if (form.parentCode && !byCode.has(form.parentCode)) return setError('ไม่พบบัญชีแม่ที่เลือก');
@@ -224,8 +228,17 @@ export default function ChartOfAccounts({ accounts, journals = [], onAdd, onRepl
     setInfo('');
     setError('');
     setImportErrors([]);
-    const text = await file.text();
-    const { accounts: incoming, errors } = parseAccountsCsv(text);
+    // Excel (incl. the Express export) is read from its first sheet; CSV is parsed as text.
+    const isExcel = /\.xlsx?$/i.test(file.name);
+    let parsed;
+    if (isExcel) {
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+      parsed = parseAccountsRows(rows);
+    } else {
+      parsed = parseAccountsCsv(await file.text());
+    }
+    const { accounts: incoming, errors } = parsed;
     if (incoming.length === 0) {
       setImportErrors(errors);
       setError('ไม่สามารถนำเข้าได้ ตรวจสอบรูปแบบไฟล์');
@@ -243,23 +256,24 @@ export default function ChartOfAccounts({ accounts, journals = [], onAdd, onRepl
     setInfo(`นำเข้าสำเร็จ: เพิ่มใหม่ ${added} บัญชี, อัปเดต ${updated} บัญชี`);
   };
 
-  // Admin / superuser: replace the whole chart with the standard default chart (opening balances = 0).
-  // Existing journal entries are kept; only the account list changes.
-  const resetToDefault = () => {
+  // Admin / superuser: replace the whole chart with the selected template (standard or Express),
+  // opening balances = 0. Existing journal entries are kept; only the account list changes.
+  const loadTemplate = () => {
+    const tpl = COA_TEMPLATES.find((t) => t.key === templateKey);
     const usedCount = journals.length;
     const ok = window.confirm(
-      'รีเซ็ตผังบัญชีเป็นค่าเริ่มต้น?\n\n' +
-      '- บัญชีทั้งหมดจะถูกแทนที่ด้วยผังบัญชีมาตรฐาน\n' +
+      `โหลดผังบัญชี "${tpl.label}"?\n\n` +
+      '- บัญชีทั้งหมดจะถูกแทนที่ด้วยผังที่เลือก\n' +
       '- ยอดยกมาของทุกบัญชีจะเป็น 0\n' +
-      '- บัญชีที่ตั้งขึ้นเองจะหายไป\n' +
+      '- บัญชีที่ตั้งขึ้นเองหรือที่นำเข้าก่อนหน้านี้จะหายไป\n' +
       (usedCount ? `- รายการในสมุดรายวัน ${usedCount} รายการจะยังคงอยู่ (อาจอ้างอิงรหัสบัญชีที่ไม่มีแล้ว)\n` : '') +
       '\nดำเนินการต่อหรือไม่?',
     );
     if (!ok) return;
-    onResetDefault();
+    onLoadTemplate(templateKey);
     setError('');
     setImportErrors([]);
-    setInfo('รีเซ็ตผังบัญชีเป็นค่าเริ่มต้นแล้ว');
+    setInfo(`โหลดผังบัญชี ${tpl.label} แล้ว`);
     setShowForm(false);
     setEditing(null);
   };
@@ -269,15 +283,20 @@ export default function ChartOfAccounts({ accounts, journals = [], onAdd, onRepl
       <div className="page-header">
         <div className="page-title">Chart of Accounts (ผังบัญชี)</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={handleFile} style={{ display: 'none' }} />
-          {isAdmin && onResetDefault && (
-            <button className="btn btn-outline" onClick={resetToDefault} title="แทนที่ผังบัญชีทั้งหมดด้วยค่าเริ่มต้น">
-              <RotateCcw size={18} /> Reset to default
-            </button>
+          <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={handleFile} style={{ display: 'none' }} />
+          {isAdmin && onLoadTemplate && (
+            <>
+              <select value={templateKey} onChange={(e) => setTemplateKey(e.target.value)} title="เลือกผังบัญชีที่จะโหลด">
+                {COA_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+              </select>
+              <button className="btn btn-outline" onClick={loadTemplate} title="แทนที่ผังบัญชีทั้งหมดด้วยผังที่เลือก">
+                <RotateCcw size={18} /> Load chart
+              </button>
+            </>
           )}
           {canCreate && (
-            <button className="btn btn-outline" onClick={() => fileRef.current && fileRef.current.click()}>
-              <Upload size={18} /> Import CSV
+            <button className="btn btn-outline" onClick={() => fileRef.current && fileRef.current.click()} title="CSV หรือ Excel (รวมไฟล์ผังบัญชีจาก Express)">
+              <Upload size={18} /> Import CSV / Excel
             </button>
           )}
           {canCreate && (
@@ -365,8 +384,8 @@ export default function ChartOfAccounts({ accounts, journals = [], onAdd, onRepl
           <div className="card-header"><span className="card-title">New account</span></div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
             <div>
-              <label>รหัสบัญชี (4 หลัก)</label>
-              <input value={form.code} maxLength={4} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+              <label>รหัสบัญชี (4 หลัก หรือ 0000-00)</label>
+              <input value={form.code} maxLength={7} onChange={(e) => setForm({ ...form, code: e.target.value })} />
             </div>
             <div>
               <label>ชื่อบัญชี (ไทย)</label>

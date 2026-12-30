@@ -15,6 +15,11 @@ export function aiChatConfig() {
   return { url: raw, error: '' };
 }
 
+// Today's date in Thailand (YYYY-MM-DD). Sent to the AI so it does not guess the year or date.
+export function todayBangkok() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
 const num2 = (v) => {
   const n = Number(String(v ?? 0).replace(/,/g, ''));
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
@@ -35,8 +40,10 @@ function toJournalDraft(payload) {
     credit: num2(l.credit),
   })).filter((l) => l.code && (l.debit || l.credit));
   if (!lines.length) return null;
+  const rawDate = String(source.date || '').slice(0, 10);
   return {
-    date: String(source.date || '').slice(0, 10),
+    // Only accept a real YYYY-MM-DD date. Anything else is left empty so the app uses today's date.
+    date: /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '',
     description: String(source.description || ''),
     lines,
   };
@@ -47,14 +54,16 @@ export async function sendChat({ message, page, tenantId = '', tenantName = '', 
   const { url, error } = aiChatConfig();
   if (error) throw Object.assign(new Error(error), { status: 400 });
 
+  const today = todayBangkok();
   const payload = {
     message,
+    today,
     page: page || '',
     tenant: { id: tenantId, name: tenantName }, // empty id = owner database
     user: { username: username || '' },
     source: 'easy-flow-ai-chat',
     allow_actions: ['journal_draft'],
-    system_prompt: 'When the user asks to record a transaction, reply with action {type:"journal_draft", date:"YYYY-MM-DD", description, lines:[{account_code, description, debit, credit}]}. Debits must equal credits. Use only account codes from accounts.',
+    system_prompt: `Today is ${today} (Asia/Bangkok). If the user does not state a date, use exactly ${today}. Never invent or reuse an old date. When the user asks to record a transaction, reply with action {type:"journal_draft", date:"YYYY-MM-DD", description, lines:[{account_code, description, debit, credit}]}. Debits must equal credits. Use only account codes from accounts.`,
     accounts,
   };
 
